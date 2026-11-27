@@ -1,0 +1,368 @@
+<section class="storefront">
+  <header
+    class="hero-slideshow"
+    aria-roledescription="carousel"
+    aria-label="Shop events and new arrivals"
+    (mouseenter)="pauseSlideshow()"
+    (mouseleave)="resumeSlideshow()"
+    (focusin)="pauseSlideshow()"
+    (focusout)="resumeSlideshow()"
+  >
+    <div
+      class="slides-track"
+      [style.transform]="'translateX(-' + activeSlide() * 100 + '%)'"
+    >
+      @for (slide of heroSlides; track slide.id; let i = $index) {
+        <div
+          class="hero-slide"
+          [class]="'hero-slide theme-' + slide.theme"
+          [attr.aria-hidden]="activeSlide() !== i"
+        >
+          <div class="hero-content">
+            <span class="eyebrow">{{ slide.eyebrow }}</span>
+            <h1>{{ slide.title }}</h1>
+            <p>{{ slide.description }}</p>
+            <div class="hero-actions">
+              <button
+                type="button"
+                class="btn-primary"
+                [attr.tabindex]="activeSlide() === i ? 0 : -1"
+                (click)="scrollToCatalog(slide.primaryCta.category)"
+              >
+                {{ slide.primaryCta.label }}
+              </button>
+              <button
+                type="button"
+                class="btn-outline"
+                [attr.tabindex]="activeSlide() === i ? 0 : -1"
+                (click)="scrollToCatalog(slide.secondaryCta.category)"
+              >
+                {{ slide.secondaryCta.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="slide-media">
+              <img [src]="slide.imageUrl" [alt]="slide.imageAlt" loading="eager" />
+              <span class="slide-badge">{{ slide.badge }}</span>
+            </div>
+
+            <div class="hero-highlights">
+              @for (item of slide.highlights; track item.title) {
+                <div class="highlight-card">
+                  <strong>{{ item.title }}</strong>
+                  <span>{{ item.subtitle }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <button
+      type="button"
+      class="slide-nav prev"
+      (click)="prevSlide()"
+      aria-label="Previous slide"
+    >
+      ‹
+    </button>
+    <button
+      type="button"
+      class="slide-nav next"
+      (click)="nextSlide()"
+      aria-label="Next slide"
+    >
+      ›
+    </button>
+
+    <div class="slide-dots" role="tablist" aria-label="Choose a slide">
+      @for (slide of heroSlides; track slide.id; let i = $index) {
+        <button
+          type="button"
+          class="dot"
+          [class.active]="activeSlide() === i"
+          (click)="goToSlide(i)"
+          [attr.aria-label]="'Go to slide ' + (i + 1) + ': ' + slide.badge"
+          [attr.aria-selected]="activeSlide() === i"
+          role="tab"
+        ></button>
+      }
+    </div>
+  </header>
+
+  <div id="catalog-section" class="toolbar">
+    <div class="category-pills" role="tablist" aria-label="Product categories">
+      @for (cat of categories(); track cat) {
+        <button
+          type="button"
+          class="pill"
+          [class.active]="selectedCategory() === cat"
+          (click)="selectedCategory.set(cat)"
+        >
+          {{ cat }}
+        </button>
+      }
+
+      <button
+        type="button"
+        class="pill wishlist-pill"
+        [class.active]="wishlistOnly()"
+        (click)="wishlistOnly.set(!wishlistOnly())"
+      >
+        ♥ Saved ({{ storeService.wishlistCount() }})
+      </button>
+    </div>
+
+    <div class="controls-right">
+      <select
+        class="sort-select"
+        [ngModel]="sortBy()"
+        (ngModelChange)="sortBy.set($event)"
+        aria-label="Sort products"
+      >
+        <option value="featured">Sort: Featured</option>
+        <option value="newest">Sort: Newest</option>
+        <option value="price-asc">Price: Low to High</option>
+        <option value="price-desc">Price: High to Low</option>
+      </select>
+
+      <div class="search-box">
+        <input
+          type="search"
+          placeholder="Search garments..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          aria-label="Search products"
+        />
+      </div>
+    </div>
+  </div>
+
+  @if (addedNotice()) {
+    <div class="toast" role="status">{{ addedNotice() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="state-box">Loading SokSan collection...</div>
+  } @else if (error()) {
+    <div class="state-box error">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-secondary" (click)="loadProducts()">Retry</button>
+    </div>
+  } @else if (filteredProducts().length === 0) {
+    <div class="state-box">
+      <p>No garments match your current filter.</p>
+      @if (wishlistOnly() || selectedCategory() !== 'All' || searchQuery()) {
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="selectedCategory.set('All'); wishlistOnly.set(false); searchQuery.set('')"
+        >
+          Reset Filters
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="product-grid">
+      @for (product of filteredProducts(); track product._id) {
+        @let selectedVariant = getSelectedVariant(product);
+        @let outOfStock = isOutOfStock(product);
+        @let sel = getSelection(product._id);
+        @let saved = storeService.isWishlisted(product._id);
+
+        <article class="product-card">
+          <div class="image-wrap">
+            <img
+              [src]="product.imageUrl"
+              [alt]="product.name"
+              loading="lazy"
+              (click)="openQuickView(product)"
+            />
+            <span class="category-tag">{{ product.category }}</span>
+
+            <button
+              type="button"
+              class="wishlist-btn"
+              [class.saved]="saved"
+              (click)="storeService.toggleWishlist(product._id)"
+              [attr.aria-label]="saved ? 'Remove from wishlist' : 'Save to wishlist'"
+            >
+              {{ saved ? '♥' : '♡' }}
+            </button>
+
+            <button type="button" class="quick-view-btn" (click)="openQuickView(product)">
+              Quick View
+            </button>
+          </div>
+
+          <div class="card-body">
+            <div class="title-row">
+              <h2 (click)="openQuickView(product)">{{ product.name }}</h2>
+              <div class="price-block">
+                <span class="price">{{ storeService.formatPrice(product.price) }}</span>
+                <span class="price-sub">
+                  {{
+                    storeService.currency() === 'USD'
+                      ? storeService.formatRiel(product.price)
+                      : '$' + product.price.toFixed(2)
+                  }}
+                </span>
+              </div>
+            </div>
+
+            <p class="description">{{ product.description }}</p>
+
+            <div class="variant-group">
+              <span class="variant-label">Size</span>
+              <div class="chip-row">
+                @for (size of getUniqueSizes(product); track size) {
+                  <button
+                    type="button"
+                    class="chip"
+                    [class.selected]="sel.size === size"
+                    (click)="selectSize(product._id, size)"
+                  >
+                    {{ size }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="variant-group">
+              <span class="variant-label">Color: <strong>{{ sel.color }}</strong></span>
+              <div class="swatch-row">
+                @for (color of getUniqueColors(product); track color) {
+                  <button
+                    type="button"
+                    class="swatch-btn"
+                    [class.selected]="sel.color === color"
+                    [style.background-color]="getColorHex(color)"
+                    [title]="color"
+                    (click)="selectColor(product._id, color)"
+                    [attr.aria-label]="'Select color ' + color"
+                  ></button>
+                }
+              </div>
+            </div>
+
+            <div class="card-footer">
+              @if (selectedVariant) {
+                <span
+                  class="stock-status"
+                  [class.low]="selectedVariant.stock > 0 && selectedVariant.stock <= 5"
+                  [class.empty]="selectedVariant.stock === 0"
+                >
+                  @if (selectedVariant.stock === 0) {
+                    Out of stock
+                  } @else if (selectedVariant.stock <= 5) {
+                    Only {{ selectedVariant.stock }} left
+                  } @else {
+                    {{ selectedVariant.stock }} in stock
+                  }
+                </span>
+              } @else {
+                <span class="stock-status empty">Unavailable</span>
+              }
+
+              <button
+                type="button"
+                class="btn-primary"
+                [disabled]="outOfStock"
+                (click)="addToCart(product)"
+              >
+                {{ outOfStock ? 'Sold Out' : 'Add to Bag' }}
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
+
+@if (quickViewProduct(); as qv) {
+  @let qvVariant = getSelectedVariant(qv);
+  @let qvOut = isOutOfStock(qv);
+  @let qvSel = getSelection(qv._id);
+
+  <div class="modal-backdrop" (click)="closeQuickView()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="closeQuickView()" aria-label="Close">×</button>
+
+      <div class="modal-grid">
+        <div class="modal-image">
+          <img [src]="qv.imageUrl" [alt]="qv.name" />
+        </div>
+
+        <div class="modal-details">
+          <span class="eyebrow">{{ qv.category }}</span>
+          <h2>{{ qv.name }}</h2>
+          <div class="modal-price">
+            <strong>{{ storeService.formatPrice(qv.price) }}</strong>
+            <span>({{ storeService.formatRiel(qv.price) }})</span>
+          </div>
+
+          <p class="modal-desc">{{ qv.description }}</p>
+
+          <div class="variant-group">
+            <span class="variant-label">Size</span>
+            <div class="chip-row">
+              @for (size of getUniqueSizes(qv); track size) {
+                <button
+                  type="button"
+                  class="chip"
+                  [class.selected]="qvSel.size === size"
+                  (click)="selectSize(qv._id, size)"
+                >
+                  {{ size }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="variant-group">
+            <span class="variant-label">Color: <strong>{{ qvSel.color }}</strong></span>
+            <div class="swatch-row">
+              @for (color of getUniqueColors(qv); track color) {
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  [class.selected]="qvSel.color === color"
+                  [style.background-color]="getColorHex(color)"
+                  [title]="color"
+                  (click)="selectColor(qv._id, color)"
+                ></button>
+              }
+            </div>
+          </div>
+
+          @if (qvVariant && qvVariant.stock > 0) {
+            <div class="modal-qty-row">
+              <span class="variant-label">Quantity</span>
+              <div class="qty-stepper">
+                <button type="button" (click)="adjustQuickViewQty(-1, qvVariant.stock)">−</button>
+                <span>{{ quickViewQty() }}</span>
+                <button type="button" (click)="adjustQuickViewQty(1, qvVariant.stock)">+</button>
+              </div>
+              <small>{{ qvVariant.stock }} available</small>
+            </div>
+          }
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn-primary full-width"
+              [disabled]="qvOut"
+              (click)="addToCart(qv, quickViewQty()); closeQuickView()"
+            >
+              {{ qvOut ? 'Out of Stock' : 'Add to Bag' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,577 @@
+<section class="admin-shell">
+  <header class="admin-topbar">
+    <div>
+      <span class="eyebrow">SokSan Management</span>
+      <h1>Store &amp; Analytics Dashboard</h1>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn-secondary" (click)="exportOrdersCsv()">
+        Export Orders CSV
+      </button>
+      <button type="button" class="btn-secondary" (click)="exportInventoryCsv()">
+        Export Inventory CSV
+      </button>
+      <button type="button" class="btn-primary" (click)="openCreateForm()">
+        + New Garment
+      </button>
+    </div>
+  </header>
+
+  <nav class="tab-bar" role="tablist">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'overview'"
+      (click)="activeTab.set('overview')"
+    >
+      Overview &amp; Reports
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'products'"
+      (click)="activeTab.set('products')"
+    >
+      Inventory ({{ products().length }})
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'orders'"
+      (click)="activeTab.set('orders')"
+    >
+      Orders ({{ orders().length }})
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'security'"
+      (click)="activeTab.set('security'); loadSecurityData()"
+    >
+      Users &amp; Security ({{ users().length }})
+    </button>
+  </nav>
+
+  @if (feedback()) {
+    <div class="banner success">{{ feedback() }}</div>
+  }
+  @if (error()) {
+    <div class="banner error">{{ error() }}</div>
+  }
+
+  @if (activeTab() === 'overview') {
+    <div class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Revenue</span>
+        <strong class="kpi-value">${{ totalRevenue().toFixed(2) }}</strong>
+        <span class="kpi-sub">{{ storeService.formatRiel(totalRevenue()) }}</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Orders</span>
+        <strong class="kpi-value">{{ orders().length }}</strong>
+        <span class="kpi-sub warn">{{ pendingOrdersCount() }} pending fulfillment</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Avg. Order Value</span>
+        <strong class="kpi-value">${{ averageOrderValue().toFixed(2) }}</strong>
+        <span class="kpi-sub">{{ storeService.formatRiel(averageOrderValue()) }}</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Low Stock Alerts</span>
+        <strong class="kpi-value" [class.danger-text]="lowStockVariants().length > 0">
+          {{ lowStockVariants().length }}
+        </strong>
+        <span class="kpi-sub">Variants with ≤ 5 units</span>
+      </article>
+    </div>
+
+    <div class="charts-grid">
+      <section class="chart-card wide">
+        <div class="chart-header">
+          <div>
+            <h2>7-Day Revenue Trend</h2>
+            <p>Daily order revenue in USD</p>
+          </div>
+        </div>
+
+        <div class="bar-chart">
+          @for (day of dailyRevenueChart(); track day.label) {
+            <div class="bar-col">
+              <div class="bar-track">
+                <div
+                  class="bar-fill"
+                  [style.height.%]="day.heightPct"
+                  [title]="'$' + day.revenue.toFixed(2) + ' (' + day.count + ' orders)'"
+                >
+                  @if (day.revenue > 0) {
+                    <span class="bar-val">${{ day.revenue.toFixed(0) }}</span>
+                  }
+                </div>
+              </div>
+              <span class="bar-label">{{ day.label }}</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Order Status</h2>
+            <p>Fulfillment breakdown</p>
+          </div>
+        </div>
+
+        <div class="progress-list">
+          @for (item of statusBreakdown(); track item.status) {
+            <div class="progress-item">
+              <div class="progress-meta">
+                <span>{{ item.status }}</span>
+                <strong>{{ item.count }} ({{ item.pct }}%)</strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [class.pending]="item.status === 'Pending'"
+                  [class.shipped]="item.status === 'Shipped'"
+                  [class.delivered]="item.status === 'Delivered'"
+                  [style.width.%]="item.pct"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="payment-split">
+          <h3>Payment Methods</h3>
+          <div class="split-row">
+            <span>COD: <strong>{{ paymentBreakdown().codCount }}</strong> ({{ paymentBreakdown().codPct }}%)</span>
+            <span>KHQR: <strong>{{ paymentBreakdown().qrCount }}</strong> ({{ paymentBreakdown().qrPct }}%)</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Sales by Category</h2>
+            <p>Revenue &amp; units sold</p>
+          </div>
+        </div>
+
+        @if (categorySalesChart().length === 0) {
+          <p class="empty-msg">Place an order to see category analytics.</p>
+        } @else {
+          <div class="progress-list">
+            @for (cat of categorySalesChart(); track cat.category) {
+              <div class="progress-item">
+                <div class="progress-meta">
+                  <span>{{ cat.category }} ({{ cat.units }} pcs)</span>
+                  <strong>${{ cat.revenue.toFixed(2) }}</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill accent" [style.width.%]="cat.widthPct"></div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Low-Stock Restock Report</h2>
+            <p>Variants at or below 5 units</p>
+          </div>
+        </div>
+
+        @if (lowStockVariants().length === 0) {
+          <p class="empty-msg">All variants are well-stocked.</p>
+        } @else {
+          <div class="alert-list">
+            @for (entry of lowStockVariants(); track entry.product._id + entry.size + entry.color) {
+              <div class="alert-row">
+                <div>
+                  <strong>{{ entry.product.name }}</strong>
+                  <span class="sub">{{ entry.size }} / {{ entry.color }}</span>
+                </div>
+                <div class="alert-right">
+                  <span class="stock-pill" [class.zero]="entry.stock === 0">
+                    {{ entry.stock === 0 ? 'Out of stock' : entry.stock + ' left' }}
+                  </span>
+                  <button type="button" class="btn-link" (click)="openEditForm(entry.product)">
+                    Restock
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  } @else if (activeTab() === 'products') {
+    <div class="filter-bar">
+      <input
+        type="search"
+        placeholder="Filter garments by name or category..."
+        [ngModel]="productSearch()"
+        (ngModelChange)="productSearch.set($event)"
+      />
+    </div>
+
+    @if (showForm()) {
+      <form [formGroup]="productForm" (ngSubmit)="saveProduct()" class="product-form-card">
+        <h2>{{ editingProductId() ? 'Edit Garment' : 'New Garment' }}</h2>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Name</span>
+            <input type="text" formControlName="name" placeholder="Linen Camp Shirt" />
+          </label>
+
+          <label class="field">
+            <span>Category</span>
+            <input type="text" formControlName="category" placeholder="Shirts, Tops, Bottoms..." />
+          </label>
+
+          <label class="field">
+            <span>Price (USD)</span>
+            <input type="number" step="0.01" formControlName="price" />
+          </label>
+
+          <label class="field">
+            <span>Image URL</span>
+            <input type="url" formControlName="imageUrl" placeholder="https://..." />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Description</span>
+          <textarea rows="2" formControlName="description"></textarea>
+        </label>
+
+        <div class="variants-section">
+          <div class="variants-header">
+            <h3>Size &amp; Color Variants</h3>
+            <button type="button" class="btn-secondary" (click)="addVariantRow()">+ Add Variant</button>
+          </div>
+
+          <div formArrayName="variants" class="variant-rows">
+            @for (group of variantsArray.controls; track $index) {
+              <div [formGroupName]="$index" class="variant-row">
+                <input type="text" formControlName="size" placeholder="Size (S, M, L)" />
+                <input type="text" formControlName="color" placeholder="Color" />
+                <input type="number" formControlName="stock" placeholder="Stock" min="0" />
+                <button
+                  type="button"
+                  class="btn-danger-ghost"
+                  (click)="removeVariantRow($index)"
+                  [disabled]="variantsArray.length === 1"
+                >
+                  Remove
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="cancelForm()">Cancel</button>
+          <button type="submit" class="btn-primary">
+            {{ editingProductId() ? 'Update Garment' : 'Create Garment' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Garment</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Variants &amp; Stock</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts(); track product._id) {
+            <tr>
+              <td class="product-cell">
+                <img [src]="product.imageUrl" [alt]="product.name" />
+                <span>{{ product.name }}</span>
+              </td>
+              <td>{{ product.category }}</td>
+              <td>
+                <strong>${{ product.price.toFixed(2) }}</strong>
+                <div class="sub">{{ storeService.formatRiel(product.price) }}</div>
+              </td>
+              <td>
+                <div class="variant-badges">
+                  @for (v of product.variants; track v.size + '-' + v.color) {
+                    <span class="v-badge" [class.zero]="v.stock === 0">
+                      {{ v.size }}/{{ v.color }}: {{ v.stock }}
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="btn-secondary" (click)="openEditForm(product)">Edit</button>
+                <button type="button" class="btn-danger-ghost" (click)="deleteProduct(product._id)">
+                  Delete
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (activeTab() === 'orders') {
+    <div class="filter-bar">
+      <input
+        type="search"
+        placeholder="Search by customer name, phone, or order ID..."
+        [ngModel]="orderSearch()"
+        (ngModelChange)="orderSearch.set($event)"
+      />
+      <select
+        [ngModel]="orderStatusFilter()"
+        (ngModelChange)="orderStatusFilter.set($event)"
+        aria-label="Filter orders by status"
+      >
+        <option value="All">All Statuses</option>
+        @for (status of orderStatuses; track status) {
+          <option [value]="status">{{ status }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="table-card">
+      @if (filteredOrders().length === 0) {
+        <p class="empty-msg">No matching orders found.</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Payment</th>
+              <th>Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of filteredOrders(); track order._id) {
+              <tr>
+                <td>
+                  <strong>{{ order.customerName }}</strong>
+                  <div class="sub">{{ order.phone }}</div>
+                  <div class="sub">{{ order.address }}</div>
+                </td>
+                <td>
+                  @for (item of order.items; track item.productId + item.size + item.color) {
+                    <div class="sub">
+                      {{ item.name }} ({{ item.size }}/{{ item.color }}) × {{ item.quantity }}
+                    </div>
+                  }
+                </td>
+                <td>
+                  <span class="payment-tag">{{ order.paymentMethod }}</span>
+                </td>
+                <td>
+                  <strong>${{ order.totalAmount.toFixed(2) }}</strong>
+                  <div class="sub">{{ storeService.formatRiel(order.totalAmount) }}</div>
+                </td>
+                <td>
+                  <select
+                    [value]="order.status"
+                    (change)="updateOrderStatus(order._id, $event)"
+                    aria-label="Order status"
+                  >
+                    @for (status of getAvailableStatuses(order.status); track status) {
+                      <option [value]="status" [selected]="status === order.status">{{ status }}</option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  } @else {
+    <div class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Registered Accounts</span>
+        <strong class="kpi-value">{{ securityStats().totalUsers }}</strong>
+        <span class="kpi-sub">Local, Gmail &amp; Apple users</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Active Last 24h</span>
+        <strong class="kpi-value">{{ securityStats().activeToday }}</strong>
+        <span class="kpi-sub">Users active in the app</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Unique IPs Tracked</span>
+        <strong class="kpi-value">{{ securityStats().uniqueIps }}</strong>
+        <span class="kpi-sub">Distinct client addresses</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Suspended Accounts</span>
+        <strong class="kpi-value" [class.danger-text]="securityStats().blockedCount > 0">
+          {{ securityStats().blockedCount }}
+        </strong>
+        <span class="kpi-sub">Blocked for security</span>
+      </article>
+    </div>
+
+    <div class="filter-bar">
+      <input
+        type="search"
+        placeholder="Search by username, email, or IP address..."
+        [ngModel]="securitySearch()"
+        (ngModelChange)="securitySearch.set($event)"
+      />
+      <select
+        [ngModel]="logActionFilter()"
+        (ngModelChange)="logActionFilter.set($event)"
+        aria-label="Filter security logs by action"
+      >
+        <option value="All">All Security Events</option>
+        <option value="login">Password Login</option>
+        <option value="oauth_login">Google / Apple Login</option>
+        <option value="register">New Registration</option>
+        <option value="failed_login">Failed Login</option>
+        <option value="blocked_attempt">Blocked Attempt</option>
+        <option value="account_blocked">Account Blocked</option>
+        <option value="account_unblocked">Account Unblocked</option>
+      </select>
+      <button type="button" class="btn-secondary" (click)="loadSecurityData()">
+        Refresh Logs
+      </button>
+    </div>
+
+    <div class="table-card security-section">
+      <div class="section-head">
+        <h2>User Accounts &amp; IP Addresses</h2>
+        <span>Monitor every account and suspend suspicious users immediately</span>
+      </div>
+      @if (filteredUsers().length === 0) {
+        <p class="empty-msg">No matching user accounts found.</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Provider &amp; Role</th>
+              <th>Last IP &amp; Known IPs</th>
+              <th>Activity</th>
+              <th>Status</th>
+              <th>Security Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of filteredUsers(); track u._id) {
+              <tr>
+                <td>
+                  <strong>{{ u.displayName || u.username }}</strong>
+                  <div class="sub">&#64;{{ u.username }}</div>
+                  @if (u.email) {
+                    <div class="sub">{{ u.email }}</div>
+                  }
+                </td>
+                <td>
+                  <span class="provider-badge" [class]="'provider-badge ' + (u.authProvider || 'local')">
+                    {{ u.authProvider || 'local' }}
+                  </span>
+                  <div class="sub">Role: {{ u.role }}</div>
+                </td>
+                <td>
+                  <code class="ip-chip">{{ u.lastIp || 'N/A' }}</code>
+                  @if ((u.knownIps?.length || 0) > 0) {
+                    <div class="sub">
+                      {{ u.knownIps?.length }} IP(s) · {{ formatDevice(u.knownIps?.[0]?.userAgent) }}
+                    </div>
+                  }
+                </td>
+                <td>
+                  <strong>{{ u.loginCount || 0 }} logins</strong>
+                  <div class="sub">
+                    Last active:
+                    {{ u.lastActiveAt ? (u.lastActiveAt | date: 'short') : 'Never' }}
+                  </div>
+                </td>
+                <td>
+                  <span class="status-pill" [class.blocked]="u.isBlocked">
+                    {{ u.isBlocked ? 'Blocked' : 'Active' }}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    [class]="u.isBlocked ? 'btn-secondary' : 'btn-danger-ghost'"
+                    [disabled]="u._id === authService.user()?.id"
+                    (click)="toggleUserBlock(u)"
+                  >
+                    {{ u.isBlocked ? 'Unblock' : 'Block User' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <div class="table-card security-section">
+      <div class="section-head">
+        <h2>Login &amp; IP Security Log</h2>
+        <span>Real-time audit trail of logins, OAuth sign-ins, and failed attempts</span>
+      </div>
+      @if (filteredLogs().length === 0) {
+        <p class="empty-msg">No security events recorded yet.</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Event</th>
+              <th>IP Address</th>
+              <th>Device</th>
+              <th>Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (log of filteredLogs(); track log._id) {
+              <tr>
+                <td class="sub">{{ log.createdAt | date: 'short' }}</td>
+                <td>
+                  <strong>{{ log.username || log.email || 'Unknown' }}</strong>
+                  @if (log.details) {
+                    <div class="sub">{{ log.details }}</div>
+                  }
+                </td>
+                <td>
+                  <span class="event-tag">{{ log.action }}</span>
+                </td>
+                <td>
+                  <code class="ip-chip">{{ log.ip }}</code>
+                </td>
+                <td class="sub">{{ formatDevice(log.userAgent) }}</td>
+                <td>
+                  <span class="outcome-pill" [class]="log.status">{{ log.status }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  }
+</section>

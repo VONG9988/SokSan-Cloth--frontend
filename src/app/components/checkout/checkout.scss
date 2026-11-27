@@ -1,0 +1,290 @@
+.checkout-page {
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+
+  h1 {
+    margin: 0 0 1.5rem;
+    color: #18181b;
+  }
+}
+
+.checkout-grid {
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  gap: 2rem;
+  align-items: start;
+
+  @media (max-width: 820px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.checkout-form,
+.order-review,
+.confirmation-card,
+.empty-box {
+  background: #fff;
+  border: 1px solid #e7e5e4;
+  border-radius: 14px;
+  padding: 1.5rem;
+}
+
+.checkout-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  h2 {
+    margin: 0.25rem 0 0;
+    font-size: 1.1rem;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  span {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #27272a;
+  }
+
+  input,
+  textarea {
+    padding: 0.65rem 0.85rem;
+    border: 1px solid #d4d4d8;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+  }
+
+  small {
+    color: #b91c1c;
+    font-size: 0.8rem;
+  }
+}
+
+.payment-options {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.radio-card {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  padding: 0.9rem;
+  cursor: pointer;
+
+  p {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+    color: #52525b;
+  }
+}
+
+.khqr-card {
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.khqr-header {
+  background: #e1232e;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  padding: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.khqr-body {
+  padding: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+
+  @media (max-width: 520px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+.khqr-meta {
+  strong {
+    font-size: 1rem;
+    color: #18181b;
+  }
+
+  .khqr-amount {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #9a3412;
+    margin: 0.25rem 0;
+
+    span {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #52525b;
+    }
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: #3f3f46;
+  }
+
+  .hint {
+    font-size: 0.78rem;
+    color: #71717a;
+  }
+}
+
+.qr-graphic {
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  padding: 0.35rem;
+  background: #fff;
+}
+
+.riel-sub {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #71717a;
+}
+
+.error-banner {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.order-review {
+  h2 {
+    margin: 0 0 1rem;
+    font-size: 1.1rem;
+  }
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.review-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+
+  p {
+    margin: 0.15rem 0 0;
+    font-size: 0.8rem;
+    color: #71717a;
+  }
+}
+
+.review-total {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e7e5e4;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.confirmation-card {
+  max-width: 620px;
+  margin: 1rem auto;
+  text-align: center;
+
+  .badge {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+  }
+
+  .subtitle {
+    color: #52525b;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.receipt {
+  text-align: left;
+  background: #fafaf9;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.receipt-items {
+  border-top: 1px dashed #d6d3d1;
+  border-bottom: 1px dashed #d6d3d1;
+  padding: 0.6rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.receipt-row,
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.receipt-total {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.btn-primary {
+  display: inline-block;
+  background: #18181b;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.8rem 1.35rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #9a3412;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.full-width {
+  width: 100%;
+}

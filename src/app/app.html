@@ -1,0 +1,76 @@
+<div class="app-shell">
+  <div class="promo-bar">
+    <span>Phnom Penh Same-Day Delivery · Free Shipping over $35 · KHQR &amp; COD Accepted</span>
+  </div>
+
+  <header class="navbar">
+    <div class="nav-inner">
+      <a routerLink="/" class="brand">
+        <span class="brand-logo">S</span>
+        <div class="brand-text">
+          <span class="brand-mark">SokSan</span>
+          <span class="brand-sub">Phnom Penh</span>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          Collection
+        </a>
+
+        <button
+          type="button"
+          class="currency-pill"
+          (click)="storeService.toggleCurrency()"
+          title="Switch between USD and Khmer Riel"
+        >
+          {{ storeService.currency() === 'USD' ? '$ USD' : '៛ KHR' }}
+        </button>
+
+        <a routerLink="/cart" routerLinkActive="active" class="cart-link">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>Bag</span>
+          @if (cartService.totalItems() > 0) {
+            <span class="badge">{{ cartService.totalItems() }}</span>
+          }
+        </a>
+
+        @if (authService.isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="active" class="admin-pill">Dashboard</a>
+        }
+
+        @if (authService.isLoggedIn()) {
+          <button type="button" class="nav-btn" (click)="authService.logout()">
+            Logout
+          </button>
+        } @else {
+          <a routerLink="/login" routerLinkActive="active">Sign In</a>
+        }
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <router-outlet />
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>SokSan Cloth Shop</strong>
+        <p>Contemporary Cambodian essentials · Street 240, Daun Penh, Phnom Penh</p>
+      </div>
+      <div class="footer-meta">
+        <span>ABA / ACLEDA KHQR</span>
+        <span>·</span>
+        <span>Cash on Delivery</span>
+        <span>·</span>
+        <span>Support: 012 345 678</span>
+      </div>
+    </div>
+  </footer>
+</div>

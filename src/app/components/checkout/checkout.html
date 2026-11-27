@@ -1,0 +1,160 @@
+<section class="checkout-page">
+  @if (placedOrder(); as order) {
+    <div class="confirmation-card">
+      <span class="badge">Order Confirmed</span>
+      <h1>Orkun, {{ order.customerName }}!</h1>
+      <p class="subtitle">
+        Your order <code>{{ order._id }}</code> has been received and is currently
+        <strong>{{ order.status }}</strong>.
+      </p>
+
+      <div class="receipt">
+        <div class="receipt-row">
+          <span>Payment Method</span>
+          <strong>{{ order.paymentMethod }}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Delivery Address</span>
+          <span>{{ order.address }}</span>
+        </div>
+        <div class="receipt-items">
+          @for (item of order.items; track item.productId + item.size + item.color) {
+            <div class="receipt-row">
+              <span>{{ item.name }} ({{ item.size }} / {{ item.color }}) × {{ item.quantity }}</span>
+              <span>{{ storeService.formatPrice(item.price * item.quantity) }}</span>
+            </div>
+          }
+        </div>
+        <div class="receipt-total">
+          <span>Total ({{ storeService.formatRiel(order.totalAmount) }})</span>
+          <span>${{ order.totalAmount.toFixed(2) }}</span>
+        </div>
+      </div>
+
+      <a routerLink="/" class="btn-primary">Back to Storefront</a>
+    </div>
+  } @else if (cartService.items().length === 0) {
+    <div class="empty-box">
+      <h1>Checkout</h1>
+      <p>Your bag is empty. Add items before checking out.</p>
+      <a routerLink="/" class="btn-primary">Browse Collection</a>
+    </div>
+  } @else {
+    <h1>Checkout</h1>
+
+    <div class="checkout-grid">
+      <form [formGroup]="checkoutForm" (ngSubmit)="submitOrder()" class="checkout-form">
+        <h2>Delivery Details (Cambodia)</h2>
+
+        @if (error()) {
+          <div class="error-banner">{{ error() }}</div>
+        }
+
+        <label class="field">
+          <span>Full Name</span>
+          <input type="text" formControlName="customerName" placeholder="Sokha Chan" />
+          @if (checkoutForm.controls.customerName.touched && checkoutForm.controls.customerName.invalid) {
+            <small>Please enter your full name.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Phone Number (Smart / Cellcard / Metfone)</span>
+          <input type="tel" formControlName="phone" placeholder="012 345 678" />
+          @if (checkoutForm.controls.phone.touched && checkoutForm.controls.phone.invalid) {
+            <small>Please enter a valid phone number.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Delivery Address (Phnom Penh / Province)</span>
+          <textarea rows="3" formControlName="address" placeholder="House #12, St. 240, Daun Penh, Phnom Penh"></textarea>
+          @if (checkoutForm.controls.address.touched && checkoutForm.controls.address.invalid) {
+            <small>Please enter your delivery address.</small>
+          }
+        </label>
+
+        <h2>Payment Method</h2>
+        <div class="payment-options">
+          <label class="radio-card">
+            <input type="radio" formControlName="paymentMethod" value="COD" />
+            <div>
+              <strong>Cash on Delivery (COD)</strong>
+              <p>Pay in USD or KHR when the courier arrives at your door.</p>
+            </div>
+          </label>
+
+          <label class="radio-card">
+            <input type="radio" formControlName="paymentMethod" value="QR Transfer" />
+            <div>
+              <strong>KHQR / Bank Transfer (ABA · ACLEDA · Wing)</strong>
+              <p>Instant scan via any Cambodian banking app.</p>
+            </div>
+          </label>
+        </div>
+
+        @if (checkoutForm.controls.paymentMethod.value === 'QR Transfer') {
+          <div class="khqr-card">
+            <div class="khqr-header">KHQR</div>
+            <div class="khqr-body">
+              <div class="khqr-meta">
+                <strong>SokSan Cloth Shop</strong>
+                <div class="khqr-amount">
+                  ${{ cartService.totalPrice().toFixed(2) }}
+                  <span>/ {{ storeService.formatRiel(cartService.totalPrice()) }}</span>
+                </div>
+                <p>ABA: <strong>001 234 567</strong> · ACLEDA: <strong>012 345 678</strong></p>
+                <p class="hint">Include your phone number in the transfer remark.</p>
+              </div>
+              <div class="qr-graphic" aria-hidden="true">
+                <svg viewBox="0 0 100 100" width="96" height="96">
+                  <rect width="100" height="100" fill="#ffffff" />
+                  <rect x="8" y="8" width="26" height="26" fill="none" stroke="#18181b" stroke-width="5" />
+                  <rect x="15" y="15" width="12" height="12" fill="#18181b" />
+                  <rect x="66" y="8" width="26" height="26" fill="none" stroke="#18181b" stroke-width="5" />
+                  <rect x="73" y="15" width="12" height="12" fill="#18181b" />
+                  <rect x="8" y="66" width="26" height="26" fill="none" stroke="#18181b" stroke-width="5" />
+                  <rect x="15" y="73" width="12" height="12" fill="#18181b" />
+                  <rect x="42" y="12" width="8" height="8" fill="#18181b" />
+                  <rect x="52" y="22" width="8" height="8" fill="#18181b" />
+                  <rect x="42" y="42" width="16" height="16" fill="#dc2626" rx="3" />
+                  <rect x="12" y="44" width="10" height="10" fill="#18181b" />
+                  <rect x="68" y="44" width="10" height="10" fill="#18181b" />
+                  <rect x="44" y="68" width="10" height="10" fill="#18181b" />
+                  <rect x="66" y="66" width="12" height="12" fill="#18181b" />
+                  <rect x="80" y="80" width="12" height="12" fill="#18181b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        }
+
+        <button type="submit" class="btn-primary full-width" [disabled]="submitting()">
+          {{ submitting() ? 'Placing Order...' : 'Place Order' }}
+        </button>
+      </form>
+
+      <aside class="order-review">
+        <h2>Order Review ({{ cartService.totalItems() }})</h2>
+        <div class="review-list">
+          @for (item of cartService.items(); track item.productId + item.size + item.color) {
+            <div class="review-item">
+              <div>
+                <strong>{{ item.name }}</strong>
+                <p>{{ item.size }} · {{ item.color }} × {{ item.quantity }}</p>
+              </div>
+              <span>{{ storeService.formatPrice(item.price * item.quantity) }}</span>
+            </div>
+          }
+        </div>
+        <div class="review-total">
+          <div>
+            <span>Total</span>
+            <small class="riel-sub">{{ storeService.formatRiel(cartService.totalPrice()) }}</small>
+          </div>
+          <span>${{ cartService.totalPrice().toFixed(2) }}</span>
+        </div>
+      </aside>
+    </div>
+  }
+</section>
