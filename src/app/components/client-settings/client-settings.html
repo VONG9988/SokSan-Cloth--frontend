@@ -1,0 +1,226 @@
+<section class="client-shell">
+  @let user = authService.user();
+
+  <header class="profile-hero">
+    <div class="profile-identity">
+      <div class="avatar-circle">
+        @if (profileForm.controls.avatarUrl.value || user?.avatarUrl) {
+          <img
+            [src]="profileForm.controls.avatarUrl.value || user?.avatarUrl"
+            [alt]="user?.displayName || user?.username"
+          />
+        } @else {
+          <span>{{ initials() }}</span>
+        }
+      </div>
+
+      <div>
+        <span class="eyebrow">Client Account</span>
+        <h1>{{ user?.displayName || user?.username }}</h1>
+        <p class="sub-line">
+          &#64;{{ user?.username }}
+          @if (user?.email) {
+            · {{ user?.email }}
+          }
+          · Signed in via {{ user?.authProvider || 'local' }}
+        </p>
+      </div>
+    </div>
+
+    <a routerLink="/" class="btn-secondary">Back to Shop</a>
+  </header>
+
+  <nav class="tab-bar" role="tablist">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'dashboard'"
+      (click)="activeTab.set('dashboard')"
+    >
+      Dashboard &amp; Total Deposit
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'settings'"
+      (click)="activeTab.set('settings')"
+    >
+      Settings (Theme, Rename &amp; Photo)
+    </button>
+  </nav>
+
+  @if (feedback()) {
+    <div class="banner success">{{ feedback() }}</div>
+  }
+  @if (error()) {
+    <div class="banner error">{{ error() }}</div>
+  }
+
+  @if (activeTab() === 'dashboard') {
+    @if (loading()) {
+      <div class="card-box">Loading your dashboard...</div>
+    } @else if (dashboard(); as data) {
+      <div class="kpi-grid">
+        <article class="kpi-card highlight">
+          <span class="kpi-label">Total Deposit</span>
+          <strong class="kpi-value">${{ data.totalDeposit.toFixed(2) }}</strong>
+          <span class="kpi-sub">{{ storeService.formatRiel(data.totalDeposit) }}</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Wallet Deposit Balance</span>
+          <strong class="kpi-value">${{ data.depositBalance.toFixed(2) }}</strong>
+          <span class="kpi-sub">Orders Paid: ${{ data.totalOrdersSpent.toFixed(2) }}</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Total Orders</span>
+          <strong class="kpi-value">{{ data.totalOrders }}</strong>
+          <span class="kpi-sub">{{ data.deliveredOrders }} delivered · {{ data.pendingOrders }} pending</span>
+        </article>
+      </div>
+
+      <section class="card-box deposit-box">
+        <div>
+          <h2>Add Deposit</h2>
+          <p>Top up your SokSan account deposit balance in USD.</p>
+        </div>
+
+        <div class="deposit-form">
+          <input
+            type="number"
+            min="1"
+            step="1"
+            [ngModel]="topUpAmount()"
+            (ngModelChange)="topUpAmount.set($event)"
+            aria-label="Deposit amount USD"
+          />
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="depositing()"
+            (click)="addDeposit()"
+          >
+            {{ depositing() ? 'Adding...' : '+ Add Deposit' }}
+          </button>
+        </div>
+      </section>
+
+      <section class="card-box">
+        <h2>My Recent Orders</h2>
+        @if (data.recentOrders.length === 0) {
+          <p class="empty-msg">You have not placed any orders yet while signed in.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Items</th>
+                  <th>Payment</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (order of data.recentOrders; track order._id) {
+                  <tr>
+                    <td class="sub">{{ order.createdAt | date: 'mediumDate' }}</td>
+                    <td>
+                      @for (item of order.items; track item.productId + item.size + item.color) {
+                        <div class="sub">{{ item.name }} ({{ item.size }}/{{ item.color }}) × {{ item.quantity }}</div>
+                      }
+                    </td>
+                    <td>{{ order.paymentMethod }}</td>
+                    <td>
+                      <strong>${{ order.totalAmount.toFixed(2) }}</strong>
+                      <div class="sub">{{ storeService.formatRiel(order.totalAmount) }}</div>
+                    </td>
+                    <td>
+                      <span class="status-pill" [class]="order.status.toLowerCase()">
+                        {{ order.status }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  } @else {
+    <form [formGroup]="profileForm" (ngSubmit)="saveSettings()" class="card-box settings-form">
+      <div class="settings-section">
+        <h2>Rename Account</h2>
+        <div class="form-grid">
+          <label class="field">
+            <span>Display Name</span>
+            <input type="text" formControlName="displayName" placeholder="Sokha Meas" />
+          </label>
+
+          <label class="field">
+            <span>Username</span>
+            <input type="text" formControlName="username" placeholder="sokha" />
+            @if (profileForm.controls.username.touched && profileForm.controls.username.invalid) {
+              <small>Username must be at least 3 characters.</small>
+            }
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h2>Photo Profile</h2>
+        <div class="photo-row">
+          <div class="avatar-preview">
+            @if (profileForm.controls.avatarUrl.value) {
+              <img [src]="profileForm.controls.avatarUrl.value" alt="Profile preview" />
+            } @else {
+              <span>{{ initials() }}</span>
+            }
+          </div>
+
+          <div class="photo-controls">
+            <label class="upload-btn">
+              Upload Photo
+              <input type="file" accept="image/*" (change)="onPhotoSelected($event)" hidden />
+            </label>
+            @if (profileForm.controls.avatarUrl.value) {
+              <button type="button" class="btn-danger-ghost" (click)="removePhoto()">
+                Remove Photo
+              </button>
+            }
+            <label class="field url-field">
+              <span>Or paste image URL</span>
+              <input type="url" formControlName="avatarUrl" placeholder="https://..." />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h2>Theme</h2>
+        <div class="theme-grid">
+          @for (t of themes; track t.id) {
+            <button
+              type="button"
+              class="theme-card"
+              [class.selected]="profileForm.controls.theme.value === t.id"
+              (click)="selectTheme(t.id)"
+            >
+              <span class="theme-swatch" [style.background]="t.swatch"></span>
+              <div>
+                <strong>{{ t.name }}</strong>
+                <small>{{ t.description }}</small>
+              </div>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving...' : 'Save Settings' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

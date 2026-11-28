@@ -1,14 +1,39 @@
+import { Order } from './order.model';
+
 export type UserRole = 'admin' | 'customer';
 export type OAuthProvider = 'google' | 'apple';
 export type AuthProvider = 'local' | OAuthProvider;
+export type ClientTheme = 'sand' | 'light' | 'dark';
 
 export interface User {
   id: string;
   username: string;
   email?: string;
   displayName?: string;
+  avatarUrl?: string;
+  theme?: ClientTheme;
+  depositBalance?: number;
   authProvider?: AuthProvider;
   role: UserRole;
+}
+
+export interface UpdateProfilePayload {
+  displayName?: string;
+  username?: string;
+  avatarUrl?: string;
+  theme?: ClientTheme;
+  topUpAmount?: number;
+}
+
+export interface ClientDashboardData {
+  user: User;
+  depositBalance: number;
+  totalOrdersSpent: number;
+  totalDeposit: number;
+  totalOrders: number;
+  pendingOrders: number;
+  deliveredOrders: number;
+  recentOrders: Order[];
 }
 
 export interface AuthResponse {

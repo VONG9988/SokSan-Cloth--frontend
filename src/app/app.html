@@ -1,15 +1,15 @@
 <div class="app-shell">
   <div class="promo-bar">
-    <span>Phnom Penh Same-Day Delivery · Free Shipping over $35 · KHQR &amp; COD Accepted</span>
+    <span>Siem Reap Same-Day Delivery · Free Shipping over $35 · KHQR &amp; COD Accepted</span>
   </div>
 
   <header class="navbar">
     <div class="nav-inner">
-      <a routerLink="/" class="brand">
-        <span class="brand-logo">S</span>
+      <a class="brand" routerLink="/">
+        <span class="brand-logo"><img src="/image.png" alt="SokSan Logo"></span>
         <div class="brand-text">
           <span class="brand-mark">SokSan</span>
-          <span class="brand-sub">Phnom Penh</span>
+          <span class="brand-sub">SiemReap</span>
         </div>
       </a>
 
@@ -18,20 +18,15 @@
           Collection
         </a>
 
-        <button
-          type="button"
-          class="currency-pill"
-          (click)="storeService.toggleCurrency()"
-          title="Switch between USD and Khmer Riel"
-        >
+        <button class="currency-pill" type="button" title="Switch between USD and Khmer Riel" (click)="storeService.toggleCurrency()">
           {{ storeService.currency() === 'USD' ? '$ USD' : '៛ KHR' }}
         </button>
 
-        <a routerLink="/cart" routerLinkActive="active" class="cart-link">
+        <a class="cart-link" routerLink="/cart" routerLinkActive="active">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-            <path d="M3 6h18" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
+            <path d="M3 6h18"></path>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
           </svg>
           <span>Bag</span>
           @if (cartService.totalItems() > 0) {
@@ -40,11 +35,21 @@
         </a>
 
         @if (authService.isAdmin()) {
-          <a routerLink="/admin" routerLinkActive="active" class="admin-pill">Dashboard</a>
+          <a class="admin-pill" routerLink="/admin" routerLinkActive="active">Dashboard</a>
         }
 
         @if (authService.isLoggedIn()) {
-          <button type="button" class="nav-btn" (click)="authService.logout()">
+          <a class="account-pill" routerLink="/settings" routerLinkActive="active">
+            @if (authService.user()?.avatarUrl) {
+              <img class="nav-avatar" alt [src]="authService.user()?.avatarUrl">
+            } @else {
+              <span class="nav-avatar-fallback">
+                {{ (authService.user()?.displayName || authService.user()?.username || 'U').slice(0, 1).toUpperCase() }}
+              </span>
+            }
+            <span>{{ authService.user()?.displayName || authService.user()?.username }}</span>
+          </a>
+          <button class="nav-btn" type="button" (click)="authService.logout()">
             Logout
           </button>
         } @else {
@@ -55,14 +60,14 @@
   </header>
 
   <main class="main-content">
-    <router-outlet />
-  </main>
+    <router-outlet>
+  </router-outlet></main>
 
   <footer class="site-footer">
     <div class="footer-inner">
       <div>
         <strong>SokSan Cloth Shop</strong>
-        <p>Contemporary Cambodian essentials · Street 240, Daun Penh, Phnom Penh</p>
+        <p>Contemporary Cambodian essentials · Street 6a, Salakrous, Siem Reap</p>
       </div>
       <div class="footer-meta">
         <span>ABA / ACLEDA KHQR</span>

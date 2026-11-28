@@ -6,9 +6,11 @@ import { OrderService } from '../../services/order.service';
 import { StoreService } from '../../services/store.service';
 import { AuthService } from '../../services/auth.service';
 import { UserSecurityService } from '../../services/user-security.service';
+import { ReportService } from '../../services/report.service';
 import { Product, ProductPayload, ProductVariant } from '../../models/product.model';
 import { Order, OrderStatus } from '../../models/order.model';
 import { ActivityLogEntry, AdminUserRecord } from '../../models/user.model';
+import { ClosedReport, ReportPeriodType } from '../../models/report.model';
 
 interface DailyStat {
   label: string;
@@ -16,6 +18,46 @@ interface DailyStat {
   count: number;
   heightPct: number;
 }
+
+interface TimeSlotStat {
+  label: string;
+  windowLabel: string;
+  revenue: number;
+  count: number;
+  widthPct: number;
+  isTop: boolean;
+}
+
+interface PieSlice {
+  label: string;
+  value: number;
+  pct: number;
+  color: string;
+}
+
+interface PieChartData {
+  slices: PieSlice[];
+  gradient: string;
+  total: number;
+}
+
+interface LinePoint {
+  x: number;
+  y: number;
+  label: string;
+  revenue: number;
+  count: number;
+}
+
+interface LineChartData {
+  points: LinePoint[];
+  polylinePoints: string;
+  areaPath: string;
+  gridLines: { y: number; label: string }[];
+  baselineY: number;
+}
+
+const PIE_COLORS = ['#9a3412', '#1d4ed8', '#15803d', '#b45309', '#6d28d9', '#71717a'];
 
 interface CategoryStat {
   category: string;
@@ -42,6 +84,7 @@ export class AdminDashboard implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly orderService = inject(OrderService);
   private readonly userSecurityService = inject(UserSecurityService);
+  private readonly reportService = inject(ReportService);
   readonly authService = inject(AuthService);
   readonly storeService = inject(StoreService);
 
@@ -50,7 +93,9 @@ export class AdminDashboard implements OnInit {
   readonly orders = signal<Order[]>([]);
   readonly users = signal<AdminUserRecord[]>([]);
   readonly securityLogs = signal<ActivityLogEntry[]>([]);
+  readonly closedReports = signal<ClosedReport[]>([]);
   readonly loading = signal(false);
+  readonly closingReport = signal(false);
   readonly feedback = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
@@ -63,19 +108,59 @@ export class AdminDashboard implements OnInit {
   readonly securitySearch = signal('');
   readonly logActionFilter = signal<string>('All');
 
+  readonly reportPeriodType = signal<'day' | 'month' | 'year' | 'all'>('day');
+  readonly reportDate = signal<string>(new Date().toISOString().slice(0, 10));
+  readonly reportMonth = signal<string>(new Date().toISOString().slice(0, 7));
+  readonly reportYear = signal<string>(new Date().toISOString().slice(0, 4));
+  readonly reportCloseNote = signal<string>('');
+  readonly closedReportFilter = signal<'all' | ReportPeriodType>('all');
+
   readonly orderStatuses: OrderStatus[] = ['Pending', 'Shipped', 'Delivered'];
+
+  readonly activePeriodKey = computed(() => {
+    const type = this.reportPeriodType();
+    if (type === 'day') return this.reportDate();
+    if (type === 'month') return this.reportMonth();
+    if (type === 'year') return this.reportYear();
+    return 'All Time';
+  });
+
+  readonly currentClosedReport = computed(() => {
+    const type = this.reportPeriodType();
+    if (type === 'all') return null;
+    const key = this.activePeriodKey();
+    return this.closedReports().find((r) => r.periodType === type && r.periodKey === key) ?? null;
+  });
+
+  readonly filteredClosedReports = computed(() => {
+    const filter = this.closedReportFilter();
+    if (filter === 'all') return this.closedReports();
+    return this.closedReports().filter((r) => r.periodType === filter);
+  });
+
+  readonly reportOrders = computed(() => {
+    const type = this.reportPeriodType();
+    const all = this.orders();
+    if (type === 'all') return all;
+
+    const key = this.activePeriodKey();
+    return all.filter((o) => {
+      const created = (o.createdAt ?? '').slice(0, key.length);
+      return created === key;
+    });
+  });
 
   // --- Computed Analytics & Reports ---
   readonly totalRevenue = computed(() =>
-    this.orders().reduce((sum, o) => sum + o.totalAmount, 0)
+    this.reportOrders().reduce((sum, o) => sum + o.totalAmount, 0)
   );
 
   readonly pendingOrdersCount = computed(
-    () => this.orders().filter((o) => o.status === 'Pending').length
+    () => this.reportOrders().filter((o) => o.status === 'Pending').length
   );
 
   readonly averageOrderValue = computed(() => {
-    const count = this.orders().length;
+    const count = this.reportOrders().length;
     return count > 0 ? this.totalRevenue() / count : 0;
   });
 
@@ -92,9 +177,10 @@ export class AdminDashboard implements OnInit {
   });
 
   readonly statusBreakdown = computed(() => {
-    const total = this.orders().length || 1;
+    const scoped = this.reportOrders();
+    const total = scoped.length || 1;
     return this.orderStatuses.map((status) => {
-      const count = this.orders().filter((o) => o.status === status).length;
+      const count = scoped.filter((o) => o.status === status).length;
       return {
         status,
         count,
@@ -104,9 +190,10 @@ export class AdminDashboard implements OnInit {
   });
 
   readonly paymentBreakdown = computed(() => {
-    const total = this.orders().length || 1;
-    const cod = this.orders().filter((o) => o.paymentMethod === 'COD').length;
-    const qr = this.orders().filter((o) => o.paymentMethod === 'QR Transfer').length;
+    const scoped = this.reportOrders();
+    const total = scoped.length || 1;
+    const cod = scoped.filter((o) => o.paymentMethod === 'COD').length;
+    const qr = scoped.filter((o) => o.paymentMethod === 'QR Transfer').length;
     return {
       codCount: cod,
       codPct: Math.round((cod / total) * 100),
@@ -116,13 +203,71 @@ export class AdminDashboard implements OnInit {
   });
 
   readonly dailyRevenueChart = computed<DailyStat[]>(() => {
+    const type = this.reportPeriodType();
+
+    if (type === 'year') {
+      const year = this.reportYear();
+      const months = Array.from({ length: 12 }, (_, idx) => {
+        const key = `${year}-${String(idx + 1).padStart(2, '0')}`;
+        const label = new Date(Date.UTC(Number(year), idx, 1)).toLocaleDateString('en-US', {
+          month: 'short',
+          timeZone: 'UTC',
+        });
+        return { key, label, revenue: 0, count: 0 };
+      });
+
+      for (const order of this.reportOrders()) {
+        const key = (order.createdAt ?? '').slice(0, 7);
+        const m = months.find((item) => item.key === key);
+        if (m) {
+          m.revenue += order.totalAmount;
+          m.count += 1;
+        }
+      }
+
+      const maxRev = Math.max(...months.map((m) => m.revenue), 1);
+      return months.map((m) => ({
+        label: m.label,
+        revenue: m.revenue,
+        count: m.count,
+        heightPct: m.revenue > 0 ? Math.max(10, Math.round((m.revenue / maxRev) * 100)) : 4,
+      }));
+    }
+
+    if (type === 'month') {
+      const buckets = [
+        { label: '1–7', min: 1, max: 7, revenue: 0, count: 0 },
+        { label: '8–14', min: 8, max: 14, revenue: 0, count: 0 },
+        { label: '15–21', min: 15, max: 21, revenue: 0, count: 0 },
+        { label: '22–31', min: 22, max: 31, revenue: 0, count: 0 },
+      ];
+
+      for (const order of this.reportOrders()) {
+        const dayNum = Number((order.createdAt ?? '').slice(8, 10));
+        const bucket = buckets.find((b) => dayNum >= b.min && dayNum <= b.max);
+        if (bucket) {
+          bucket.revenue += order.totalAmount;
+          bucket.count += 1;
+        }
+      }
+
+      const maxRev = Math.max(...buckets.map((b) => b.revenue), 1);
+      return buckets.map((b) => ({
+        label: b.label,
+        revenue: b.revenue,
+        count: b.count,
+        heightPct: b.revenue > 0 ? Math.max(10, Math.round((b.revenue / maxRev) * 100)) : 4,
+      }));
+    }
+
     const days: { key: string; label: string; revenue: number; count: number }[] = [];
-    const now = new Date();
+    const anchor =
+      type === 'day' ? new Date(`${this.reportDate()}T00:00:00Z`) : new Date();
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
+      const d = new Date(anchor);
+      d.setUTCDate(anchor.getUTCDate() - i);
       const key = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+      const label = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
       days.push({ key, label, revenue: 0, count: 0 });
     }
 
@@ -144,6 +289,255 @@ export class AdminDashboard implements OnInit {
     }));
   });
 
+  readonly revenueLineChart = computed<LineChartData>(() => {
+    const data = this.dailyRevenueChart();
+    const left = 48;
+    const right = 692;
+    const top = 24;
+    const bottom = 162;
+    const plotWidth = right - left;
+    const plotHeight = bottom - top;
+
+    const maxRev = Math.max(...data.map((d) => d.revenue), 1);
+    const n = data.length;
+
+    const points: LinePoint[] = data.map((d, idx) => {
+      const x = n > 1 ? left + (idx / (n - 1)) * plotWidth : left + plotWidth / 2;
+      const y = bottom - (d.revenue / maxRev) * plotHeight;
+      return {
+        x: Math.round(x * 10) / 10,
+        y: Math.round(y * 10) / 10,
+        label: d.label,
+        revenue: d.revenue,
+        count: d.count,
+      };
+    });
+
+    const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(' ');
+    const areaPath =
+      points.length > 0
+        ? `M ${points[0].x},${bottom} ` +
+          points.map((p) => `L ${p.x},${p.y}`).join(' ') +
+          ` L ${points[points.length - 1].x},${bottom} Z`
+        : '';
+
+    const gridLines = [
+      { y: top, label: `$${Math.round(maxRev)}` },
+      { y: top + plotHeight / 2, label: `$${Math.round(maxRev / 2)}` },
+      { y: bottom, label: '$0' },
+    ];
+
+    return {
+      points,
+      polylinePoints,
+      areaPath,
+      gridLines,
+      baselineY: bottom,
+    };
+  });
+
+  readonly todayRevenueChart = computed<{
+    bars: DailyStat[];
+    totalRevenue: number;
+    totalOrders: number;
+  }>(() => {
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+
+    const slots = [
+      { label: '00–03', min: 0, max: 2, revenue: 0, count: 0 },
+      { label: '03–06', min: 3, max: 5, revenue: 0, count: 0 },
+      { label: '06–09', min: 6, max: 8, revenue: 0, count: 0 },
+      { label: '09–12', min: 9, max: 11, revenue: 0, count: 0 },
+      { label: '12–15', min: 12, max: 14, revenue: 0, count: 0 },
+      { label: '15–18', min: 15, max: 17, revenue: 0, count: 0 },
+      { label: '18–21', min: 18, max: 20, revenue: 0, count: 0 },
+      { label: '21–24', min: 21, max: 23, revenue: 0, count: 0 },
+    ];
+
+    let totalRevenue = 0;
+    let totalOrders = 0;
+
+    for (const order of this.orders()) {
+      if (!order.createdAt) continue;
+      const d = new Date(order.createdAt);
+      const localKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      if (localKey !== todayLocal) continue;
+
+      const hour = d.getHours();
+      const slot = slots.find((s) => hour >= s.min && hour <= s.max);
+      if (slot) {
+        slot.revenue += order.totalAmount;
+        slot.count += 1;
+      }
+      totalRevenue += order.totalAmount;
+      totalOrders += 1;
+    }
+
+    const maxRev = Math.max(...slots.map((s) => s.revenue), 1);
+    return {
+      totalRevenue,
+      totalOrders,
+      bars: slots.map((s) => ({
+        label: s.label,
+        revenue: s.revenue,
+        count: s.count,
+        heightPct: s.revenue > 0 ? Math.max(10, Math.round((s.revenue / maxRev) * 100)) : 4,
+      })),
+    };
+  });
+
+  readonly weekRevenueChart = computed<{
+    bars: DailyStat[];
+    totalRevenue: number;
+    totalOrders: number;
+  }>(() => {
+    const days: { key: string; label: string; revenue: number; count: number }[] = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+      days.push({ key, label, revenue: 0, count: 0 });
+    }
+
+    let totalRevenue = 0;
+    let totalOrders = 0;
+
+    for (const order of this.orders()) {
+      if (!order.createdAt) continue;
+      const d = new Date(order.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      const day = days.find((item) => item.key === key);
+      if (day) {
+        day.revenue += order.totalAmount;
+        day.count += 1;
+        totalRevenue += order.totalAmount;
+        totalOrders += 1;
+      }
+    }
+
+    const maxRev = Math.max(...days.map((d) => d.revenue), 1);
+    return {
+      totalRevenue,
+      totalOrders,
+      bars: days.map((d) => ({
+        label: d.label,
+        revenue: d.revenue,
+        count: d.count,
+        heightPct: d.revenue > 0 ? Math.max(10, Math.round((d.revenue / maxRev) * 100)) : 4,
+      })),
+    };
+  });
+
+  readonly topSellingTimesChart = computed<TimeSlotStat[]>(() => {
+    const windows = [
+      { label: 'Morning', windowLabel: '06:00 – 09:00', hours: [6, 7, 8], revenue: 0, count: 0 },
+      { label: 'Late Morning', windowLabel: '09:00 – 12:00', hours: [9, 10, 11], revenue: 0, count: 0 },
+      { label: 'Afternoon', windowLabel: '12:00 – 15:00', hours: [12, 13, 14], revenue: 0, count: 0 },
+      { label: 'Late Afternoon', windowLabel: '15:00 – 18:00', hours: [15, 16, 17], revenue: 0, count: 0 },
+      { label: 'Evening', windowLabel: '18:00 – 21:00', hours: [18, 19, 20], revenue: 0, count: 0 },
+      {
+        label: 'Night',
+        windowLabel: '21:00 – 06:00',
+        hours: [21, 22, 23, 0, 1, 2, 3, 4, 5],
+        revenue: 0,
+        count: 0,
+      },
+    ];
+
+    for (const order of this.orders()) {
+      if (!order.createdAt) continue;
+      const hour = new Date(order.createdAt).getHours();
+      const win = windows.find((w) => w.hours.includes(hour));
+      if (win) {
+        win.revenue += order.totalAmount;
+        win.count += 1;
+      }
+    }
+
+    const sorted = [...windows].sort((a, b) => b.revenue - a.revenue || b.count - a.count);
+    const maxRev = Math.max(...sorted.map((w) => w.revenue), 1);
+
+    return sorted.map((w, idx) => ({
+      label: w.label,
+      windowLabel: w.windowLabel,
+      revenue: w.revenue,
+      count: w.count,
+      widthPct: w.revenue > 0 ? Math.max(8, Math.round((w.revenue / maxRev) * 100)) : 4,
+      isTop: idx === 0 && w.revenue > 0,
+    }));
+  });
+
+  readonly topSellingPie = computed<PieChartData>(() =>
+    this.buildProductPie('revenue')
+  );
+
+  readonly popularProductsPie = computed<PieChartData>(() =>
+    this.buildProductPie('units')
+  );
+
+  private buildProductPie(metric: 'revenue' | 'units'): PieChartData {
+    const totals = new Map<string, { label: string; revenue: number; units: number }>();
+
+    for (const order of this.reportOrders()) {
+      for (const item of order.items) {
+        const key = item.productId || item.name;
+        const entry = totals.get(key) ?? { label: item.name, revenue: 0, units: 0 };
+        entry.revenue += item.price * item.quantity;
+        entry.units += item.quantity;
+        totals.set(key, entry);
+      }
+    }
+
+    const sorted = Array.from(totals.values()).sort((a, b) => b[metric] - a[metric]);
+    const grandTotal = sorted.reduce((sum, item) => sum + item[metric], 0);
+    if (grandTotal <= 0) {
+      return { slices: [], gradient: 'conic-gradient(#f4f4f5 0deg 360deg)', total: 0 };
+    }
+
+    const top = sorted.slice(0, 5);
+    const rest = sorted.slice(5);
+    const restVal = rest.reduce((sum, item) => sum + item[metric], 0);
+    const combined =
+      restVal > 0
+        ? [...top.map((t) => ({ label: t.label, value: t[metric] })), { label: 'Other', value: restVal }]
+        : top.map((t) => ({ label: t.label, value: t[metric] }));
+
+    let currentDeg = 0;
+    const stops: string[] = [];
+    const slices: PieSlice[] = combined.map((item, idx) => {
+      const color = PIE_COLORS[idx % PIE_COLORS.length];
+      const pct = Math.round((item.value / grandTotal) * 100);
+      const deg = (item.value / grandTotal) * 360;
+      const start = currentDeg;
+      const end = idx === combined.length - 1 ? 360 : currentDeg + deg;
+      currentDeg = end;
+      stops.push(`${color} ${start.toFixed(1)}deg ${end.toFixed(1)}deg`);
+      return {
+        label: item.label,
+        value: item.value,
+        pct,
+        color,
+      };
+    });
+
+    return {
+      slices,
+      gradient: `conic-gradient(${stops.join(', ')})`,
+      total: grandTotal,
+    };
+  }
+
   readonly categorySalesChart = computed<CategoryStat[]>(() => {
     const catByProductId = new Map<string, string>();
     for (const p of this.products()) {
@@ -151,7 +545,7 @@ export class AdminDashboard implements OnInit {
     }
 
     const stats = new Map<string, { revenue: number; units: number }>();
-    for (const order of this.orders()) {
+    for (const order of this.reportOrders()) {
       for (const item of order.items) {
         const category = catByProductId.get(item.productId) ?? 'Other';
         const current = stats.get(category) ?? { revenue: 0, units: 0 };
@@ -266,6 +660,7 @@ export class AdminDashboard implements OnInit {
     this.loadProducts();
     this.loadOrders();
     this.loadSecurityData();
+    this.loadClosedReports();
   }
 
   private createVariantGroup(variant?: ProductVariant): FormGroup {
@@ -404,6 +799,90 @@ export class AdminDashboard implements OnInit {
       next: (logs) => this.securityLogs.set(logs),
       error: (err) => this.error.set(err?.error?.message || 'Failed to load security logs.'),
     });
+  }
+
+  loadClosedReports(): void {
+    this.reportService.getClosedReports().subscribe({
+      next: (reports) => this.closedReports.set(reports),
+      error: (err) => this.error.set(err?.error?.message || 'Failed to load closed reports.'),
+    });
+  }
+
+  closeCurrentReport(): void {
+    const type = this.reportPeriodType();
+    if (type === 'all') return;
+
+    const key = this.activePeriodKey();
+    const note = this.reportCloseNote().trim();
+    this.closingReport.set(true);
+    this.error.set(null);
+
+    this.reportService.closeReport(type, key, note).subscribe({
+      next: (created) => {
+        this.closingReport.set(false);
+        this.closedReports.update((list) => [created, ...list]);
+        this.reportCloseNote.set('');
+        this.notify(`Closed ${type} report for ${key}.`);
+      },
+      error: (err) => {
+        this.closingReport.set(false);
+        this.error.set(err?.error?.message || 'Failed to close report.');
+      },
+    });
+  }
+
+  reopenClosedReport(report: ClosedReport): void {
+    this.reportService.reopenReport(report._id).subscribe({
+      next: () => {
+        this.closedReports.update((list) => list.filter((r) => r._id !== report._id));
+        this.notify(`Reopened ${report.periodType} report for ${report.periodKey}.`);
+      },
+      error: (err) => {
+        this.error.set(err?.error?.message || 'Failed to reopen report.');
+      },
+    });
+  }
+
+  exportClosedReportCsv(report: ClosedReport): void {
+    const headers = [
+      'PeriodType',
+      'PeriodKey',
+      'TotalOrders',
+      'TotalRevenueUSD',
+      'AvgOrderValueUSD',
+      'CODCount',
+      'CODRevenueUSD',
+      'KHQRCount',
+      'KHQRRevenueUSD',
+      'Pending',
+      'Shipped',
+      'Delivered',
+      'ClosedBy',
+      'ClosedAt',
+      'Note',
+    ];
+    const row = [
+      report.periodType,
+      report.periodKey,
+      String(report.totalOrders),
+      report.totalRevenue.toFixed(2),
+      report.averageOrderValue.toFixed(2),
+      String(report.codCount),
+      report.codRevenue.toFixed(2),
+      String(report.qrCount),
+      report.qrRevenue.toFixed(2),
+      String(report.statusBreakdown.pending),
+      String(report.statusBreakdown.shipped),
+      String(report.statusBreakdown.delivered),
+      this.csvCell(report.closedBy),
+      report.createdAt,
+      this.csvCell(report.note || ''),
+    ];
+    this.downloadCsv(`soksan-closed-report-${report.periodType}-${report.periodKey}.csv`, [
+      headers,
+      row,
+    ]);
+    this.notify(`Exported closed report for ${report.periodKey}.`);
   }
 
   toggleUserBlock(user: AdminUserRecord): void {

@@ -10,4 +10,45 @@ body {
   background-color: #faf9f6;
   color: #18181b;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html[data-theme='light'] body {
+  background-color: #ffffff;
+  color: #18181b;
+}
+
+html[data-theme='dark'] body {
+  background-color: #111113;
+  color: #f4f4f5;
+}
+
+html[data-theme='dark'] .navbar {
+  background: #18181b;
+  border-bottom-color: #27272a;
+}
+
+html[data-theme='dark'] .brand-mark,
+html[data-theme='dark'] .nav-links a,
+html[data-theme='dark'] .nav-links .nav-btn {
+  color: #e4e4e7;
+}
+
+html[data-theme='dark'] .card-box,
+html[data-theme='dark'] .kpi-card,
+html[data-theme='dark'] .profile-hero,
+html[data-theme='dark'] .table-card,
+html[data-theme='dark'] .chart-card,
+html[data-theme='dark'] .auth-card,
+html[data-theme='dark'] .product-card {
+  background: #18181b;
+  border-color: #27272a;
+  color: #f4f4f5;
+}
+
+html[data-theme='dark'] .kpi-value,
+html[data-theme='dark'] .card-box h2,
+html[data-theme='dark'] .profile-hero h1,
+html[data-theme='dark'] .chart-header h2 {
+  color: #fafafa;
 }

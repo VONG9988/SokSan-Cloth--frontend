@@ -4,15 +4,19 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import {
   AuthResponse,
+  ClientDashboardData,
+  ClientTheme,
   LoginPayload,
   OAuthConfig,
   OAuthPayload,
   RegisterPayload,
+  UpdateProfilePayload,
   User,
 } from '../models/user.model';
 
 const TOKEN_KEY = 'soksan_token';
 const USER_KEY = 'soksan_user';
+const THEME_KEY = 'soksan_theme';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -22,10 +26,40 @@ export class AuthService {
 
   private readonly tokenSignal = signal<string | null>(this.readStorage(TOKEN_KEY));
   private readonly userSignal = signal<User | null>(this.readUserStorage());
+  private readonly themeSignal = signal<ClientTheme>(this.readInitialTheme());
 
   readonly user = this.userSignal.asReadonly();
+  readonly theme = this.themeSignal.asReadonly();
   readonly isLoggedIn = computed(() => !!this.tokenSignal() && !!this.userSignal());
   readonly isAdmin = computed(() => this.isLoggedIn() && this.userSignal()?.role === 'admin');
+
+  constructor() {
+    this.applyTheme(this.themeSignal());
+  }
+
+  private readInitialTheme(): ClientTheme {
+    const userTheme = this.readUserStorage()?.theme;
+    if (userTheme === 'sand' || userTheme === 'light' || userTheme === 'dark') {
+      return userTheme;
+    }
+    const stored = this.readStorage(THEME_KEY);
+    if (stored === 'sand' || stored === 'light' || stored === 'dark') {
+      return stored;
+    }
+    return 'sand';
+  }
+
+  applyTheme(theme: ClientTheme): void {
+    this.themeSignal.set(theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  }
 
   private readStorage(key: string): string | null {
     try {
@@ -49,6 +83,17 @@ export class AuthService {
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     this.tokenSignal.set(res.token);
     this.userSignal.set(res.user);
+    if (res.user.theme) {
+      this.applyTheme(res.user.theme);
+    }
+  }
+
+  private updateStoredUser(user: User): void {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    this.userSignal.set(user);
+    if (user.theme) {
+      this.applyTheme(user.theme);
+    }
   }
 
   getToken(): string | null {
@@ -75,6 +120,16 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${this.apiUrl}/oauth`, payload)
       .pipe(tap((res) => this.persistSession(res)));
+  }
+
+  updateProfile(payload: UpdateProfilePayload): Observable<{ user: User }> {
+    return this.http
+      .patch<{ user: User }>(`${this.apiUrl}/profile`, payload)
+      .pipe(tap((res) => this.updateStoredUser(res.user)));
+  }
+
+  getClientDashboard(): Observable<ClientDashboardData> {
+    return this.http.get<ClientDashboardData>(`${this.apiUrl}/dashboard`);
   }
 
   logout(): void {

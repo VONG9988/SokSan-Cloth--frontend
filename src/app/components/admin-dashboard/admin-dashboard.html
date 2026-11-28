@@ -57,16 +57,123 @@
   }
 
   @if (activeTab() === 'overview') {
+    <div class="report-period-bar">
+      <div class="period-controls">
+        <div class="period-pills" role="tablist" aria-label="Report period">
+          <button
+            type="button"
+            [class.active]="reportPeriodType() === 'day'"
+            (click)="reportPeriodType.set('day')"
+          >
+            Day
+          </button>
+          <button
+            type="button"
+            [class.active]="reportPeriodType() === 'month'"
+            (click)="reportPeriodType.set('month')"
+          >
+            Month
+          </button>
+          <button
+            type="button"
+            [class.active]="reportPeriodType() === 'year'"
+            (click)="reportPeriodType.set('year')"
+          >
+            Year
+          </button>
+          <button
+            type="button"
+            [class.active]="reportPeriodType() === 'all'"
+            (click)="reportPeriodType.set('all')"
+          >
+            All Time
+          </button>
+        </div>
+
+        @if (reportPeriodType() === 'day') {
+          <input
+            type="date"
+            class="period-input"
+            [ngModel]="reportDate()"
+            (ngModelChange)="reportDate.set($event)"
+            aria-label="Select report date"
+          />
+        } @else if (reportPeriodType() === 'month') {
+          <input
+            type="month"
+            class="period-input"
+            [ngModel]="reportMonth()"
+            (ngModelChange)="reportMonth.set($event)"
+            aria-label="Select report month"
+          />
+        } @else if (reportPeriodType() === 'year') {
+          <input
+            type="number"
+            class="period-input year-input"
+            min="2020"
+            max="2099"
+            [ngModel]="reportYear()"
+            (ngModelChange)="reportYear.set($event ? '' + $event : reportYear())"
+            aria-label="Select report year"
+          />
+        }
+      </div>
+
+      @if (reportPeriodType() !== 'all') {
+        <div class="close-report-box">
+          @if (currentClosedReport(); as closed) {
+            <span class="closed-badge">
+              Closed ({{ closed.periodKey }}) by {{ closed.closedBy }}
+            </span>
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="exportClosedReportCsv(closed)"
+            >
+              Export Closed CSV
+            </button>
+            <button
+              type="button"
+              class="btn-danger-ghost"
+              (click)="reopenClosedReport(closed)"
+            >
+              Reopen
+            </button>
+          } @else {
+            <input
+              type="text"
+              class="close-note-input"
+              placeholder="Closing note (optional)..."
+              [ngModel]="reportCloseNote()"
+              (ngModelChange)="reportCloseNote.set($event)"
+            />
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="closingReport()"
+              (click)="closeCurrentReport()"
+            >
+              {{
+                closingReport()
+                  ? 'Closing...'
+                  : 'Close ' + (reportPeriodType() | titlecase) + ' Report'
+              }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
     <div class="kpi-grid">
       <article class="kpi-card">
-        <span class="kpi-label">Total Revenue</span>
+        <span class="kpi-label">Total Revenue ({{ activePeriodKey() }})</span>
         <strong class="kpi-value">${{ totalRevenue().toFixed(2) }}</strong>
         <span class="kpi-sub">{{ storeService.formatRiel(totalRevenue()) }}</span>
       </article>
 
       <article class="kpi-card">
-        <span class="kpi-label">Total Orders</span>
-        <strong class="kpi-value">{{ orders().length }}</strong>
+        <span class="kpi-label">Orders ({{ activePeriodKey() }})</span>
+        <strong class="kpi-value">{{ reportOrders().length }}</strong>
         <span class="kpi-sub warn">{{ pendingOrdersCount() }} pending fulfillment</span>
       </article>
 
@@ -89,17 +196,134 @@
       <section class="chart-card wide">
         <div class="chart-header">
           <div>
-            <h2>7-Day Revenue Trend</h2>
-            <p>Daily order revenue in USD</p>
+            <h2>
+              {{
+                reportPeriodType() === 'year'
+                  ? 'Monthly Revenue Trend (' + reportYear() + ')'
+                  : reportPeriodType() === 'month'
+                    ? 'Weekly Revenue Breakdown (' + reportMonth() + ')'
+                    : '7-Day Revenue Trend'
+              }}
+            </h2>
+            <p>Revenue in USD</p>
           </div>
         </div>
 
-        <div class="bar-chart">
-          @for (day of dailyRevenueChart(); track day.label) {
+        <div class="line-chart-wrap">
+          @let chart = revenueLineChart();
+          <svg
+            class="line-chart-svg"
+            viewBox="0 0 720 198"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="Revenue line chart"
+          >
+            <defs>
+              <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#9a3412" stop-opacity="0.26" />
+                <stop offset="100%" stop-color="#9a3412" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+
+            @for (grid of chart.gridLines; track grid.y) {
+              <line
+                x1="48"
+                [attr.y1]="grid.y"
+                x2="692"
+                [attr.y2]="grid.y"
+                class="grid-line"
+              />
+              <text x="40" [attr.y]="grid.y + 4" class="y-label">{{ grid.label }}</text>
+            }
+
+            @if (chart.areaPath) {
+              <path [attr.d]="chart.areaPath" fill="url(#revenueAreaGrad)" />
+            }
+
+            @if (chart.polylinePoints) {
+              <polyline
+                [attr.points]="chart.polylinePoints"
+                fill="none"
+                stroke="#9a3412"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            }
+
+            @for (pt of chart.points; track pt.label) {
+              <g class="line-point">
+                <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="5" class="point-dot">
+                  <title>{{ pt.label }}: ${{ pt.revenue.toFixed(2) }} ({{ pt.count }} orders)</title>
+                </circle>
+                @if (pt.revenue > 0) {
+                  <text [attr.x]="pt.x" [attr.y]="pt.y - 10" class="point-val">
+                    ${{ pt.revenue.toFixed(0) }}
+                  </text>
+                }
+                <text [attr.x]="pt.x" [attr.y]="chart.baselineY + 20" class="x-label">
+                  {{ pt.label }}
+                </text>
+              </g>
+            }
+          </svg>
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Today Revenue</h2>
+            <p>
+              ${{ todayRevenueChart().totalRevenue.toFixed(2) }} ·
+              {{ todayRevenueChart().totalOrders }} orders today
+            </p>
+          </div>
+        </div>
+
+        <div
+          class="bar-chart compact"
+          [style.grid-template-columns]="'repeat(' + todayRevenueChart().bars.length + ', 1fr)'"
+        >
+          @for (slot of todayRevenueChart().bars; track slot.label) {
             <div class="bar-col">
               <div class="bar-track">
                 <div
-                  class="bar-fill"
+                  class="bar-fill today-fill"
+                  [style.height.%]="slot.heightPct"
+                  [title]="'$' + slot.revenue.toFixed(2) + ' (' + slot.count + ' orders)'"
+                >
+                  @if (slot.revenue > 0) {
+                    <span class="bar-val">${{ slot.revenue.toFixed(0) }}</span>
+                  }
+                </div>
+              </div>
+              <span class="bar-label">{{ slot.label }}</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>This Week Revenue</h2>
+            <p>
+              ${{ weekRevenueChart().totalRevenue.toFixed(2) }} ·
+              {{ weekRevenueChart().totalOrders }} orders (last 7 days)
+            </p>
+          </div>
+        </div>
+
+        <div
+          class="bar-chart compact"
+          [style.grid-template-columns]="'repeat(' + weekRevenueChart().bars.length + ', 1fr)'"
+        >
+          @for (day of weekRevenueChart().bars; track day.label) {
+            <div class="bar-col">
+              <div class="bar-track">
+                <div
+                  class="bar-fill week-fill"
                   [style.height.%]="day.heightPct"
                   [title]="'$' + day.revenue.toFixed(2) + ' (' + day.count + ' orders)'"
                 >
@@ -112,6 +336,102 @@
             </div>
           }
         </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Top Selling Time</h2>
+            <p>Peak shopping hours ranked by revenue</p>
+          </div>
+        </div>
+
+        <div class="progress-list">
+          @for (slot of topSellingTimesChart(); track slot.label) {
+            <div class="progress-item">
+              <div class="progress-meta">
+                <span>
+                  {{ slot.label }} <small class="time-window">({{ slot.windowLabel }})</small>
+                  @if (slot.isTop) {
+                    <span class="top-peak-badge">Top Peak</span>
+                  }
+                </span>
+                <strong>${{ slot.revenue.toFixed(2) }} ({{ slot.count }})</strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [class.accent]="slot.isTop"
+                  [style.width.%]="slot.widthPct"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Top Selling Garments</h2>
+            <p>Revenue share by product ({{ activePeriodKey() }})</p>
+          </div>
+        </div>
+
+        @if (topSellingPie().slices.length === 0) {
+          <p class="empty-msg">No sales data for this period.</p>
+        } @else {
+          <div class="pie-layout">
+            <div class="pie-ring" [style.background]="topSellingPie().gradient">
+              <div class="pie-hole">
+                <strong>${{ topSellingPie().total.toFixed(0) }}</strong>
+                <span>Revenue</span>
+              </div>
+            </div>
+
+            <div class="pie-legend">
+              @for (slice of topSellingPie().slices; track slice.label) {
+                <div class="legend-row">
+                  <span class="legend-dot" [style.background]="slice.color"></span>
+                  <span class="legend-label">{{ slice.label }}</span>
+                  <strong>${{ slice.value.toFixed(2) }} ({{ slice.pct }}%)</strong>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Most Popular Garments</h2>
+            <p>Units sold share by product ({{ activePeriodKey() }})</p>
+          </div>
+        </div>
+
+        @if (popularProductsPie().slices.length === 0) {
+          <p class="empty-msg">No order items for this period.</p>
+        } @else {
+          <div class="pie-layout">
+            <div class="pie-ring" [style.background]="popularProductsPie().gradient">
+              <div class="pie-hole">
+                <strong>{{ popularProductsPie().total }}</strong>
+                <span>Pieces</span>
+              </div>
+            </div>
+
+            <div class="pie-legend">
+              @for (slice of popularProductsPie().slices; track slice.label) {
+                <div class="legend-row">
+                  <span class="legend-dot" [style.background]="slice.color"></span>
+                  <span class="legend-label">{{ slice.label }}</span>
+                  <strong>{{ slice.value }} pcs ({{ slice.pct }}%)</strong>
+                </div>
+              }
+            </div>
+          </div>
+        }
       </section>
 
       <section class="chart-card">
@@ -209,6 +529,101 @@
           </div>
         }
       </section>
+    </div>
+
+    <div class="table-card closed-reports-card">
+      <div class="section-head">
+        <div>
+          <h2>Closed Reports History</h2>
+          <span>Saved daily, monthly, and yearly closing snapshots</span>
+        </div>
+        <div class="period-pills">
+          <button
+            type="button"
+            [class.active]="closedReportFilter() === 'all'"
+            (click)="closedReportFilter.set('all')"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            [class.active]="closedReportFilter() === 'day'"
+            (click)="closedReportFilter.set('day')"
+          >
+            Day
+          </button>
+          <button
+            type="button"
+            [class.active]="closedReportFilter() === 'month'"
+            (click)="closedReportFilter.set('month')"
+          >
+            Month
+          </button>
+          <button
+            type="button"
+            [class.active]="closedReportFilter() === 'year'"
+            (click)="closedReportFilter.set('year')"
+          >
+            Year
+          </button>
+        </div>
+      </div>
+
+      @if (filteredClosedReports().length === 0) {
+        <p class="empty-msg">No closed reports yet. Select a Day, Month, or Year above to close a report.</p>
+      } @else {
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Orders</th>
+              <th>Revenue</th>
+              <th>Payment Split</th>
+              <th>Closed By</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (report of filteredClosedReports(); track report._id) {
+              <tr>
+                <td>
+                  <span class="event-tag">{{ report.periodType | uppercase }}</span>
+                  <strong class="period-key-label">{{ report.periodKey }}</strong>
+                  @if (report.note) {
+                    <div class="sub">{{ report.note }}</div>
+                  }
+                </td>
+                <td>
+                  <strong>{{ report.totalOrders }}</strong>
+                  <div class="sub">
+                    D: {{ report.statusBreakdown.delivered }} · S: {{ report.statusBreakdown.shipped }} · P: {{ report.statusBreakdown.pending }}
+                  </div>
+                </td>
+                <td>
+                  <strong>${{ report.totalRevenue.toFixed(2) }}</strong>
+                  <div class="sub">{{ storeService.formatRiel(report.totalRevenue) }}</div>
+                </td>
+                <td class="sub">
+                  COD: {{ report.codCount }} (${{ report.codRevenue.toFixed(2) }})<br />
+                  KHQR: {{ report.qrCount }} (${{ report.qrRevenue.toFixed(2) }})
+                </td>
+                <td>
+                  <strong>{{ report.closedBy }}</strong>
+                  <div class="sub">{{ report.createdAt | date: 'short' }}</div>
+                </td>
+                <td class="actions-cell">
+                  <button type="button" class="btn-secondary" (click)="exportClosedReportCsv(report)">
+                    CSV
+                  </button>
+                  <button type="button" class="btn-danger-ghost" (click)="reopenClosedReport(report)">
+                    Reopen
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
     </div>
   } @else if (activeTab() === 'products') {
     <div class="filter-bar">
