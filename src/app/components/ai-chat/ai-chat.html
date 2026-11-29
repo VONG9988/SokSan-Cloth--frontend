@@ -1,0 +1,147 @@
+<div class="ai-chat-widget">
+  @if (isOpen()) {
+    <section class="chat-panel" aria-label="SokSan AI Shopping Assistant">
+      <header class="chat-header">
+        <div class="chat-title">
+          <span class="ai-badge">AI</span>
+          <div>
+            <strong>SokSan Stylist</strong>
+            <small>English &amp; ខ្មែរ</small>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          @if (messages().length > 0) {
+            <button type="button" class="clear-btn" (click)="clearChat()">Clear Chat</button>
+          }
+          <button type="button" class="close-btn" (click)="toggleOpen()" aria-label="Close chat">
+            ×
+          </button>
+        </div>
+      </header>
+
+      <div class="chat-messages" #messagesContainer>
+        @if (messages().length === 0) {
+          <div class="welcome-box">
+            <p>
+              <strong>Soursdey!</strong> Ask me for outfit ideas, breathable linen shirts, sizes, or prices in English or Khmer.
+            </p>
+            <div class="quick-chips">
+              <button type="button" (click)="sendQuickPrompt('Recommend breathable shirts under $40')">
+                Shirts under $40
+              </button>
+              <button type="button" (click)="sendQuickPrompt('សូមណែនាំអាវដែលសមរម្យសម្រាប់អាកាសធាតុក្តៅ')">
+                សម្លៀកបំពាក់អាកាសធាតុក្តៅ
+              </button>
+            </div>
+          </div>
+        }
+
+        @for (msg of messages(); track msg.id) {
+          <div class="msg-row" [class.user]="msg.role === 'user'" [class.model]="msg.role === 'model'">
+            <div class="msg-bubble">
+              <p class="msg-text">{{ msg.text }}</p>
+
+              @if (msg.recommendedProducts && msg.recommendedProducts.length > 0) {
+                <div class="rec-list">
+                  @for (prod of msg.recommendedProducts; track prod._id) {
+                    @let sel = getSelection(msg.id, prod);
+                    <article class="rec-card">
+                      <img [src]="prod.imageUrl" [alt]="prod.name" />
+                      <div class="rec-info">
+                        <strong>{{ prod.name }}</strong>
+                        <span class="rec-price">{{ storeService.formatPrice(prod.price) }}</span>
+
+                        <div class="rec-selects">
+                          <select
+                            [ngModel]="sel.color"
+                            (ngModelChange)="selectColor(msg.id, prod, $event)"
+                            [attr.aria-label]="'Color for ' + prod.name"
+                          >
+                            @for (c of prod.colors; track c) {
+                              <option [value]="c">{{ c }}</option>
+                            }
+                          </select>
+
+                          <select
+                            [ngModel]="sel.size"
+                            (ngModelChange)="selectSize(msg.id, prod, $event)"
+                            [attr.aria-label]="'Size for ' + prod.name"
+                          >
+                            @for (s of prod.sizes; track s) {
+                              <option [value]="s">{{ s }}</option>
+                            }
+                          </select>
+                        </div>
+
+                        <button
+                          type="button"
+                          class="rec-add-btn"
+                          (click)="addToBag(msg.id, prod)"
+                        >
+                          Add to Bag
+                        </button>
+                      </div>
+                    </article>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (loading()) {
+          <div class="msg-row model">
+            <div class="msg-bubble typing">Thinking...</div>
+          </div>
+        }
+
+        @if (error()) {
+          <div class="chat-error">{{ error() }}</div>
+        }
+
+        @if (addedFeedback()) {
+          <div class="chat-toast">{{ addedFeedback() }}</div>
+        }
+      </div>
+
+      @if (authPromptProduct(); as promptProd) {
+        <div class="chat-auth-prompt" role="alert">
+          <p>
+            Please <strong>Log In</strong> or <strong>Register</strong> before adding
+            <strong>{{ promptProd.name }}</strong> to your bag.
+          </p>
+          <div class="prompt-actions">
+            <button type="button" class="btn-primary-sm" (click)="goToLogin()">Log In</button>
+            <button type="button" class="btn-secondary-sm" (click)="goToRegister()">Register</button>
+            <button type="button" class="btn-ghost-sm" (click)="closeAuthPrompt()">Cancel</button>
+          </div>
+        </div>
+      }
+
+      <form class="chat-input-row" (ngSubmit)="send()">
+        <input
+          type="text"
+          placeholder="Ask about clothes, sizes, Khmer or English..."
+          [ngModel]="inputMessage()"
+          (ngModelChange)="inputMessage.set($event)"
+          name="aiMessage"
+          [disabled]="loading()"
+        />
+        <button type="submit" [disabled]="loading() || !inputMessage().trim()">Send</button>
+      </form>
+    </section>
+  }
+
+  <button
+    type="button"
+    class="chat-fab"
+    (click)="toggleOpen()"
+    [attr.aria-expanded]="isOpen()"
+    aria-label="Toggle AI Shopping Assistant"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+    <span>{{ isOpen() ? 'Close AI' : 'AI Stylist' }}</span>
+  </button>
+</div>

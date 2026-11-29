@@ -6,10 +6,11 @@ import { CartService } from './services/cart.service';
 import { AuthService } from './services/auth.service';
 import { StoreService } from './services/store.service';
 import { SystemService } from './services/system.service';
+import { AiChat } from './components/ai-chat/ai-chat';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AiChat],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
