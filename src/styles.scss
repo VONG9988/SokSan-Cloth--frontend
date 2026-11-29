@@ -10,7 +10,12 @@ body {
   background-color: #faf9f6;
   color: #18181b;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+img {
+  max-width: 100%;
 }
 
 html[data-theme='light'] body {

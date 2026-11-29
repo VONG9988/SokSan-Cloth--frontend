@@ -17,6 +17,7 @@ import {
 const TOKEN_KEY = 'soksan_token';
 const USER_KEY = 'soksan_user';
 const THEME_KEY = 'soksan_theme';
+const GUEST_KEY = 'soksan_guest_browsing';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -27,9 +28,11 @@ export class AuthService {
   private readonly tokenSignal = signal<string | null>(this.readStorage(TOKEN_KEY));
   private readonly userSignal = signal<User | null>(this.readUserStorage());
   private readonly themeSignal = signal<ClientTheme>(this.readInitialTheme());
+  private readonly guestBrowsingSignal = signal<boolean>(this.readGuestStorage());
 
   readonly user = this.userSignal.asReadonly();
   readonly theme = this.themeSignal.asReadonly();
+  readonly isGuestBrowsing = this.guestBrowsingSignal.asReadonly();
   readonly isLoggedIn = computed(() => !!this.tokenSignal() && !!this.userSignal());
   readonly isAdmin = computed(() => this.isLoggedIn() && this.userSignal()?.role === 'admin');
 
@@ -78,7 +81,34 @@ export class AuthService {
     }
   }
 
+  private readGuestStorage(): boolean {
+    try {
+      return sessionStorage.getItem(GUEST_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  enterGuestMode(): void {
+    try {
+      sessionStorage.setItem(GUEST_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    this.guestBrowsingSignal.set(true);
+  }
+
+  clearGuestMode(): void {
+    try {
+      sessionStorage.removeItem(GUEST_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    this.guestBrowsingSignal.set(false);
+  }
+
   private persistSession(res: AuthResponse): void {
+    this.clearGuestMode();
     localStorage.setItem(TOKEN_KEY, res.token);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     this.tokenSignal.set(res.token);

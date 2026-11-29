@@ -37,6 +37,7 @@
 
 .tab-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   border-bottom: 1px solid #e7e5e4;
   padding-bottom: 0.75rem;
@@ -895,5 +896,138 @@ select {
     font-weight: 700;
     fill: #18181b;
     text-anchor: middle;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-shell {
+    padding: 1.25rem 0.9rem 3rem;
+  }
+
+  .admin-topbar h1 {
+    font-size: 1.4rem;
+  }
+
+  .chart-card {
+    padding: 1rem;
+    overflow-x: auto;
+  }
+}
+
+.maintenance-panel {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.maintenance-card-box,
+.maintenance-preview-box {
+  padding: 1.35rem;
+}
+
+.maintenance-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: #faf9f6;
+  border: 1px solid #e7e5e4;
+  margin-bottom: 1rem;
+
+  strong {
+    display: block;
+    color: #18181b;
+    margin-bottom: 0.25rem;
+  }
+
+  .sub {
+    margin: 0;
+    font-size: 0.84rem;
+    color: #52525b;
+    max-width: 480px;
+  }
+}
+
+.switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #d4d4d8;
+  background: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.maintenance-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1.1rem;
+
+  span {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #27272a;
+  }
+
+  textarea {
+    width: 100%;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid #d4d4d8;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    resize: vertical;
+  }
+}
+
+.maintenance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.preview-board {
+  background: linear-gradient(135deg, #f3efe6 0%, #e7dfd1 100%);
+  border: 1px solid #dfd3be;
+  border-radius: 14px;
+  padding: 1.5rem;
+  text-align: center;
+
+  .preview-badge {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: #fff7ed;
+    color: #9a3412;
+    border: 1px solid #fed7aa;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  h3 {
+    margin: 0.65rem 0 0.5rem;
+    color: #18181b;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: #3f3f46;
+    white-space: pre-line;
   }
 }

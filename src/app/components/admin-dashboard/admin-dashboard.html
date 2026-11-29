@@ -47,7 +47,20 @@
     >
       Users &amp; Security ({{ users().length }})
     </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'maintenance'"
+      (click)="activeTab.set('maintenance'); loadMaintenanceSettings()"
+    >
+      Maintenance ({{ systemService.maintenanceMode() ? 'ON' : 'OFF' }})
+    </button>
   </nav>
+
+  @if (systemService.maintenanceMode()) {
+    <div class="banner" style="background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; margin-bottom: 1rem;">
+      <strong>Maintenance Mode is ACTIVE:</strong> Client storefront is locked with your announcement. Admins can still manage the dashboard.
+    </div>
+  }
 
   @if (feedback()) {
     <div class="banner success">{{ feedback() }}</div>
@@ -816,7 +829,7 @@
         </table>
       }
     </div>
-  } @else {
+  } @else if (activeTab() === 'security') {
     <div class="kpi-grid">
       <article class="kpi-card">
         <span class="kpi-label">Registered Accounts</span>
@@ -987,6 +1000,87 @@
           </tbody>
         </table>
       }
+    </div>
+  } @else if (activeTab() === 'maintenance') {
+    <div class="maintenance-panel">
+      <div class="table-card maintenance-card-box">
+        <div class="section-head">
+          <h2>System Maintenance Mode &amp; Announcement Board</h2>
+          <span>Lock the client storefront and broadcast an announcement message to all visitors</span>
+        </div>
+
+        <div class="maintenance-toggle-row">
+          <div>
+            <strong>Storefront Maintenance Mode</strong>
+            <p class="sub">
+              When enabled, all clients see the full-screen System Maintenance Board instead of the shop. Admins can still access this dashboard.
+            </p>
+          </div>
+          <label class="switch-pill">
+            <input
+              type="checkbox"
+              [ngModel]="maintenanceDraftMode()"
+              (ngModelChange)="maintenanceDraftMode.set($event)"
+            />
+            <span>{{ maintenanceDraftMode() ? 'Active (Locked)' : 'Off (Live)' }}</span>
+          </label>
+        </div>
+
+        <label class="maintenance-field">
+          <span>Announcement Message</span>
+          <textarea
+            rows="4"
+            placeholder="e.g. We are restocking our Season 2026 linen collection and upgrading our checkout. Back at 6:00 PM!"
+            [ngModel]="maintenanceDraftMessage()"
+            (ngModelChange)="maintenanceDraftMessage.set($event)"
+          ></textarea>
+        </label>
+
+        <div class="maintenance-actions">
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="savingMaintenance()"
+            (click)="saveMaintenanceSettings()"
+          >
+            {{
+              savingMaintenance()
+                ? 'Saving...'
+                : maintenanceDraftMode()
+                  ? 'Publish Announcement & Lock Storefront'
+                  : 'Save & Restore Storefront'
+            }}
+          </button>
+
+          @if (systemService.maintenanceMode()) {
+            <button
+              type="button"
+              class="btn-secondary"
+              [disabled]="savingMaintenance()"
+              (click)="maintenanceDraftMode.set(false); saveMaintenanceSettings()"
+            >
+              Turn Off Maintenance Mode Now
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="table-card maintenance-preview-box">
+        <div class="section-head">
+          <h2>Client Announcement Preview</h2>
+          <span>What clients will see when Maintenance Mode is active</span>
+        </div>
+        <div class="preview-board">
+          <span class="preview-badge">System Maintenance</span>
+          <h3>We'll Be Back Soon</h3>
+          <p>
+            {{
+              maintenanceDraftMessage().trim() ||
+                'Our store is currently undergoing scheduled maintenance to serve you better. Please check back shortly.'
+            }}
+          </p>
+        </div>
+      </div>
     </div>
   }
 </section>

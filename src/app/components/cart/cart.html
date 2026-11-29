@@ -60,8 +60,23 @@
           <span>{{ cartService.totalPrice() | currency }}</span>
         </div>
 
-        <a routerLink="/checkout" class="btn-primary full-width">Proceed to Checkout</a>
+        <button type="button" class="btn-primary full-width" (click)="proceedToCheckout()">
+          Proceed to Checkout
+        </button>
         <a routerLink="/" class="btn-secondary full-width">Continue Shopping</a>
+
+        @if (showAuthPrompt()) {
+          <div class="auth-gate-box" role="alert" style="margin-top: 1rem; padding: 1rem; border: 1px solid #fed7aa; background: #fff7ed; border-radius: 10px;">
+            <strong style="display: block; color: #9a3412; margin-bottom: 0.35rem;">Sign in required to order</strong>
+            <p style="margin: 0 0 0.75rem; font-size: 0.85rem; color: #52525b;">
+              Please log in or register an account before completing your purchase.
+            </p>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" class="btn-primary" style="flex: 1;" (click)="goToLogin()">Log In</button>
+              <button type="button" class="btn-secondary" style="flex: 1;" (click)="goToRegister()">Register</button>
+            </div>
+          </div>
+        }
       </aside>
     </div>
   }

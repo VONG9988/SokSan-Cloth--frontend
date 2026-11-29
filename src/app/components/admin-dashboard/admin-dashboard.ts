@@ -7,6 +7,7 @@ import { StoreService } from '../../services/store.service';
 import { AuthService } from '../../services/auth.service';
 import { UserSecurityService } from '../../services/user-security.service';
 import { ReportService } from '../../services/report.service';
+import { SystemService } from '../../services/system.service';
 import { Product, ProductPayload, ProductVariant } from '../../models/product.model';
 import { Order, OrderStatus } from '../../models/order.model';
 import { ActivityLogEntry, AdminUserRecord } from '../../models/user.model';
@@ -87,8 +88,12 @@ export class AdminDashboard implements OnInit {
   private readonly reportService = inject(ReportService);
   readonly authService = inject(AuthService);
   readonly storeService = inject(StoreService);
+  readonly systemService = inject(SystemService);
 
-  readonly activeTab = signal<'overview' | 'products' | 'orders' | 'security'>('overview');
+  readonly activeTab = signal<'overview' | 'products' | 'orders' | 'security' | 'maintenance'>('overview');
+  readonly maintenanceDraftMode = signal(false);
+  readonly maintenanceDraftMessage = signal('');
+  readonly savingMaintenance = signal(false);
   readonly products = signal<Product[]>([]);
   readonly orders = signal<Order[]>([]);
   readonly users = signal<AdminUserRecord[]>([]);
@@ -986,5 +991,38 @@ export class AdminDashboard implements OnInit {
   private notify(msg: string): void {
     this.feedback.set(msg);
     setTimeout(() => this.feedback.set(null), 3000);
+  }
+
+  loadMaintenanceSettings(): void {
+    this.systemService.fetchStatus().subscribe((status) => {
+      if (status) {
+        this.maintenanceDraftMode.set(status.maintenanceMode);
+        this.maintenanceDraftMessage.set(status.announcement);
+      }
+    });
+  }
+
+  saveMaintenanceSettings(): void {
+    this.savingMaintenance.set(true);
+    this.error.set(null);
+
+    this.systemService
+      .updateMaintenance(this.maintenanceDraftMode(), this.maintenanceDraftMessage())
+      .subscribe({
+        next: (res) => {
+          this.savingMaintenance.set(false);
+          this.maintenanceDraftMode.set(res.maintenanceMode);
+          this.maintenanceDraftMessage.set(res.announcement);
+          this.notify(
+            res.maintenanceMode
+              ? 'Maintenance mode activated and announcement published.'
+              : 'Maintenance mode turned off. Storefront is now live.'
+          );
+        },
+        error: (err) => {
+          this.savingMaintenance.set(false);
+          this.error.set(err?.error?.message || 'Failed to update maintenance settings.');
+        },
+      });
   }
 }

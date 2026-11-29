@@ -1,9 +1,13 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ProductService } from '../../services/product.service';
+import { Router } from '@angular/router';
+import { Subscription, interval, of } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
+import { ProductChangeEvent, ProductService } from '../../services/product.service';
 import { CartService } from '../../services/cart.service';
 import { StoreService } from '../../services/store.service';
+import { AuthService } from '../../services/auth.service';
 import { Product, ProductVariant } from '../../models/product.model';
 
 interface VariantSelection {
@@ -60,6 +64,8 @@ const COLOR_SWATCHES: Record<string, string> = {
 export class ProductList implements OnInit, OnDestroy {
   private readonly productService = inject(ProductService);
   private readonly cartService = inject(CartService);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   readonly storeService = inject(StoreService);
 
   readonly heroSlides: HeroSlide[] = [
@@ -144,6 +150,8 @@ export class ProductList implements OnInit, OnDestroy {
   readonly activeSlide = signal<number>(0);
   readonly isSlideshowPaused = signal<boolean>(false);
   private slideTimer: ReturnType<typeof setInterval> | null = null;
+  private productPollSub: Subscription | null = null;
+  private productSseSub: Subscription | null = null;
 
   readonly products = signal<Product[]>([]);
   readonly loading = signal<boolean>(true);
@@ -159,6 +167,7 @@ export class ProductList implements OnInit, OnDestroy {
 
   readonly quickViewProduct = signal<Product | null>(null);
   readonly quickViewQty = signal<number>(1);
+  readonly authPromptProduct = signal<Product | null>(null);
 
   readonly categories = computed(() => {
     const cats = new Set(this.products().map((p) => p.category));
@@ -200,10 +209,12 @@ export class ProductList implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadProducts();
     this.startSlideshow();
+    this.startRealtimeProductSync();
   }
 
   ngOnDestroy(): void {
     this.stopSlideshow();
+    this.stopRealtimeProductSync();
   }
 
   startSlideshow(): void {
@@ -244,30 +255,100 @@ export class ProductList implements OnInit, OnDestroy {
     this.isSlideshowPaused.set(false);
   }
 
-  loadProducts(): void {
-    this.loading.set(true);
-    this.error.set(null);
+  loadProducts(silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+      this.error.set(null);
+    }
 
     this.productService.getProducts().subscribe({
       next: (data) => {
-        this.products.set(data);
-        const initial: Record<string, VariantSelection> = {};
-        for (const product of data) {
-          const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
-          if (firstInStock) {
-            initial[product._id] = { size: firstInStock.size, color: firstInStock.color };
-          }
+        this.applyProductList(data);
+        if (!silent) {
+          this.loading.set(false);
         }
-        this.selections.set(initial);
-        this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(
-          err?.error?.message || 'Unable to load products. Make sure the backend is running.'
-        );
-        this.loading.set(false);
+        if (!silent) {
+          this.error.set(
+            err?.error?.message || 'Unable to load products. Make sure the backend is running.'
+          );
+          this.loading.set(false);
+        }
       },
     });
+  }
+
+  private applyProductList(data: Product[]): void {
+    this.products.set(data);
+    this.selections.update((current) => {
+      const next: Record<string, VariantSelection> = {};
+      for (const product of data) {
+        const existing = current[product._id];
+        if (existing) {
+          next[product._id] = existing;
+        } else {
+          const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
+          if (firstInStock) {
+            next[product._id] = { size: firstInStock.size, color: firstInStock.color };
+          }
+        }
+      }
+      return next;
+    });
+
+    const activeQv = this.quickViewProduct();
+    if (activeQv) {
+      const updatedQv = data.find((p) => p._id === activeQv._id) ?? null;
+      this.quickViewProduct.set(updatedQv);
+    }
+  }
+
+  private startRealtimeProductSync(): void {
+    this.stopRealtimeProductSync();
+
+    this.productSseSub = this.productService.connectProductEvents().subscribe((event) => {
+      this.handleRealtimeProductEvent(event);
+    });
+
+    this.productPollSub = interval(6000)
+      .pipe(
+        switchMap(() => this.productService.getProducts().pipe(catchError(() => of(null))))
+      )
+      .subscribe((data) => {
+        if (data) {
+          this.applyProductList(data);
+        }
+      });
+  }
+
+  private stopRealtimeProductSync(): void {
+    if (this.productSseSub) {
+      this.productSseSub.unsubscribe();
+      this.productSseSub = null;
+    }
+    if (this.productPollSub) {
+      this.productPollSub.unsubscribe();
+      this.productPollSub = null;
+    }
+  }
+
+  private handleRealtimeProductEvent(event: ProductChangeEvent): void {
+    if (event.type === 'created') {
+      const created = event.payload as Product;
+      const exists = this.products().some((p) => p._id === created._id);
+      if (!exists) {
+        this.applyProductList([created, ...this.products()]);
+      }
+    } else if (event.type === 'updated') {
+      const updated = event.payload as Product;
+      this.applyProductList(
+        this.products().map((p) => (p._id === updated._id ? updated : p))
+      );
+    } else if (event.type === 'deleted') {
+      const deletedId = event.payload._id;
+      this.applyProductList(this.products().filter((p) => p._id !== deletedId));
+    }
   }
 
   getUniqueSizes(product: Product): string[] {
@@ -313,6 +394,12 @@ export class ProductList implements OnInit, OnDestroy {
   }
 
   addToCart(product: Product, quantity = 1): void {
+    if (!this.authService.isLoggedIn()) {
+      this.closeQuickView();
+      this.authPromptProduct.set(product);
+      return;
+    }
+
     const variant = this.getSelectedVariant(product);
     if (!variant || variant.stock <= 0) return;
 
@@ -342,6 +429,20 @@ export class ProductList implements OnInit, OnDestroy {
 
   closeQuickView(): void {
     this.quickViewProduct.set(null);
+  }
+
+  closeAuthPrompt(): void {
+    this.authPromptProduct.set(null);
+  }
+
+  goToLogin(): void {
+    this.authPromptProduct.set(null);
+    this.router.navigate(['/login'], { queryParams: { returnUrl: '/' } });
+  }
+
+  goToRegister(): void {
+    this.authPromptProduct.set(null);
+    this.router.navigate(['/login'], { queryParams: { mode: 'register', returnUrl: '/' } });
   }
 
   adjustQuickViewQty(delta: number, maxStock: number): void {

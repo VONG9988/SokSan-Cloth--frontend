@@ -1,7 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription, interval, of } from 'rxjs';
+import { catchError, filter, switchMap } from 'rxjs/operators';
 import { AuthService } from '../../services/auth.service';
 import { StoreService } from '../../services/store.service';
 import { ClientDashboardData, ClientTheme } from '../../models/user.model';
@@ -12,7 +14,7 @@ import { ClientDashboardData, ClientTheme } from '../../models/user.model';
   templateUrl: './client-settings.html',
   styleUrl: './client-settings.scss',
 })
-export class ClientSettings implements OnInit {
+export class ClientSettings implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   readonly authService = inject(AuthService);
   readonly storeService = inject(StoreService);
@@ -26,6 +28,10 @@ export class ClientSettings implements OnInit {
 
   readonly dashboard = signal<ClientDashboardData | null>(null);
   readonly topUpAmount = signal<number>(25);
+  readonly autoReloadEnabled = signal(true);
+  readonly refreshing = signal(false);
+  readonly lastSyncedAt = signal<Date | null>(null);
+  private pollSub: Subscription | null = null;
 
   readonly themes: { id: ClientTheme; name: string; description: string; swatch: string }[] = [
     { id: 'sand', name: 'Warm Sand', description: 'Classic SokSan Phnom Penh palette', swatch: '#f3efe6' },
@@ -57,6 +63,55 @@ export class ClientSettings implements OnInit {
       });
     }
     this.loadDashboard();
+    this.startAutoReload();
+  }
+
+  ngOnDestroy(): void {
+    this.stopAutoReload();
+  }
+
+  startAutoReload(): void {
+    this.stopAutoReload();
+    this.pollSub = interval(8000)
+      .pipe(
+        filter(() => this.autoReloadEnabled() && this.activeTab() === 'dashboard'),
+        switchMap(() => {
+          this.refreshing.set(true);
+          return this.authService.getClientDashboard().pipe(catchError(() => of(null)));
+        })
+      )
+      .subscribe((data) => {
+        this.refreshing.set(false);
+        if (data) {
+          this.dashboard.set(data);
+          this.lastSyncedAt.set(new Date());
+        }
+      });
+  }
+
+  stopAutoReload(): void {
+    if (this.pollSub) {
+      this.pollSub.unsubscribe();
+      this.pollSub = null;
+    }
+  }
+
+  toggleAutoReload(): void {
+    this.autoReloadEnabled.update((v) => !v);
+  }
+
+  refreshNow(): void {
+    this.refreshing.set(true);
+    this.authService.getClientDashboard().subscribe({
+      next: (data) => {
+        this.dashboard.set(data);
+        this.lastSyncedAt.set(new Date());
+        this.refreshing.set(false);
+      },
+      error: () => {
+        this.refreshing.set(false);
+      },
+    });
   }
 
   loadDashboard(): void {
@@ -64,6 +119,7 @@ export class ClientSettings implements OnInit {
     this.authService.getClientDashboard().subscribe({
       next: (data) => {
         this.dashboard.set(data);
+        this.lastSyncedAt.set(new Date());
         this.profileForm.patchValue({
           displayName: data.user.displayName ?? '',
           username: data.user.username,

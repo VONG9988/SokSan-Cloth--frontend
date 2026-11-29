@@ -366,3 +366,24 @@
     </div>
   </div>
 }
+
+@if (authPromptProduct(); as promptProduct) {
+  <div class="modal-backdrop" (click)="closeAuthPrompt()">
+    <div class="modal-card auth-prompt-card" (click)="$event.stopPropagation()">
+      <button type="button" class="modal-close" (click)="closeAuthPrompt()" aria-label="Close">×</button>
+      <div class="auth-prompt-body">
+        <span class="eyebrow">Account Required</span>
+        <h2>Sign in to add items to your bag</h2>
+        <p>
+          Please log in or create a free customer account before adding
+          <strong>{{ promptProduct.name }}</strong> to your shopping bag or placing an order.
+        </p>
+        <div class="auth-prompt-actions">
+          <button type="button" class="btn-primary" (click)="goToLogin()">Log In</button>
+          <button type="button" class="btn-secondary" (click)="goToRegister()">Register</button>
+          <button type="button" class="btn-text" (click)="closeAuthPrompt()">Continue Browsing</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

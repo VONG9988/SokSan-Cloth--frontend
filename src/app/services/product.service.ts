@@ -1,11 +1,18 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Product, ProductPayload } from '../models/product.model';
 
+export interface ProductChangeEvent {
+  type: 'created' | 'updated' | 'deleted';
+  payload: Product | { _id: string };
+  timestamp: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   private readonly http = inject(HttpClient);
+  private readonly ngZone = inject(NgZone);
   private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/products';
 
   getProducts(category?: string, search?: string): Observable<Product[]> {
@@ -33,5 +40,36 @@ export class ProductService {
 
   deleteProduct(id: string): Observable<{ message: string; id: string }> {
     return this.http.delete<{ message: string; id: string }>(`${this.apiUrl}/${id}`);
+  }
+
+  connectProductEvents(): Observable<ProductChangeEvent> {
+    return new Observable<ProductChangeEvent>((observer) => {
+      if (typeof EventSource === 'undefined') {
+        return;
+      }
+
+      const source = new EventSource(`${this.apiUrl}/events`);
+      const onChange = (event: MessageEvent) => {
+        try {
+          const parsed = JSON.parse(event.data) as ProductChangeEvent;
+          this.ngZone.run(() => observer.next(parsed));
+        } catch {
+          // Ignore malformed SSE payloads
+        }
+      };
+
+      source.addEventListener('product-change', onChange as EventListener);
+      source.onerror = () => {
+        // Close if endpoint is unavailable (e.g. 404 on un-deployed host); polling fallback remains active
+        if (source.readyState === EventSource.CLOSED) {
+          source.close();
+        }
+      };
+
+      return () => {
+        source.removeEventListener('product-change', onChange as EventListener);
+        source.close();
+      };
+    });
   }
 }

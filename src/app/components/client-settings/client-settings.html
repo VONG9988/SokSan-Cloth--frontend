@@ -105,7 +105,29 @@
       </section>
 
       <section class="card-box">
-        <h2>My Recent Orders</h2>
+        <div class="orders-header">
+          <div>
+            <h2>My Orders &amp; Live Tracking</h2>
+            <p class="sync-meta">
+              <span class="live-dot" [class.paused]="!autoReloadEnabled()"></span>
+              <span>
+                {{ autoReloadEnabled() ? 'Auto-reloading every 8s' : 'Auto-reload paused' }}
+              </span>
+              @if (lastSyncedAt(); as synced) {
+                <span>· Last synced {{ synced | date: 'mediumTime' }}</span>
+              }
+            </p>
+          </div>
+          <div class="orders-actions">
+            <button type="button" class="btn-outline-sm" (click)="toggleAutoReload()">
+              {{ autoReloadEnabled() ? 'Pause Auto-Reload' : 'Resume Auto-Reload' }}
+            </button>
+            <button type="button" class="btn-outline-sm" [disabled]="refreshing()" (click)="refreshNow()">
+              {{ refreshing() ? 'Syncing...' : 'Refresh Now' }}
+            </button>
+          </div>
+        </div>
+
         @if (data.recentOrders.length === 0) {
           <p class="empty-msg">You have not placed any orders yet while signed in.</p>
         } @else {
@@ -117,7 +139,7 @@
                   <th>Items</th>
                   <th>Payment</th>
                   <th>Total</th>
-                  <th>Status</th>
+                  <th>Live Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -138,6 +160,11 @@
                       <span class="status-pill" [class]="order.status.toLowerCase()">
                         {{ order.status }}
                       </span>
+                      <div class="order-progress" aria-label="Order progress">
+                        <span class="step done">Pending</span>
+                        <span class="step" [class.done]="order.status === 'Shipped' || order.status === 'Delivered'">Shipped</span>
+                        <span class="step" [class.done]="order.status === 'Delivered'">Delivered</span>
+                      </div>
                     </td>
                   </tr>
                 }

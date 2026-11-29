@@ -115,6 +115,12 @@
         {{ isRegisterMode() ? 'Sign In' : 'Register' }}
       </button>
     </div>
+
+    <div class="guest-skip">
+      <button type="button" class="btn-skip" (click)="skipToBrowse()">
+        Skip &amp; Browse Products as Guest
+      </button>
+    </div>
   </div>
 
   @if (socialModalProvider(); as provider) {

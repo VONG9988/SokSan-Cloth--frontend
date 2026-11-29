@@ -288,3 +288,31 @@
 .full-width {
   width: 100%;
 }
+
+@media (max-width: 600px) {
+  .checkout-page {
+    padding: 1.25rem 0.9rem 3rem;
+
+    h1 {
+      font-size: 1.45rem;
+      margin-bottom: 1rem;
+    }
+  }
+
+  .checkout-form,
+  .order-review,
+  .confirmation-card,
+  .empty-box {
+    padding: 1.15rem 1rem;
+  }
+
+  .receipt {
+    padding: 0.85rem 0.95rem;
+  }
+
+  .receipt-row,
+  .receipt-total {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+}

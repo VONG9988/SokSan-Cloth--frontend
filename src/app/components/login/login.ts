@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OAuthConfig, OAuthPayload, OAuthProvider } from '../../models/user.model';
 
@@ -45,6 +45,8 @@ export class Login implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private returnUrl: string | null = null;
 
   readonly isRegisterMode = signal(false);
   readonly showPassword = signal(false);
@@ -65,6 +67,12 @@ export class Login implements OnInit {
   });
 
   ngOnInit(): void {
+    const mode = this.route.snapshot.queryParamMap.get('mode');
+    if (mode === 'register') {
+      this.isRegisterMode.set(true);
+    }
+    this.returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+
     this.authService.getOAuthConfig().subscribe({
       next: (config) => this.oauthConfig.set(config),
       error: () => {
@@ -251,7 +259,16 @@ export class Login implements OnInit {
     });
   }
 
+  skipToBrowse(): void {
+    this.authService.enterGuestMode();
+    this.router.navigate(['/']);
+  }
+
   private navigateAfterAuth(role: string): void {
+    if (this.returnUrl && this.returnUrl.startsWith('/')) {
+      this.router.navigateByUrl(this.returnUrl);
+      return;
+    }
     if (role === 'admin') {
       this.router.navigate(['/admin']);
     } else {

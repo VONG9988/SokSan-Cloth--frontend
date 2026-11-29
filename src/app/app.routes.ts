@@ -5,10 +5,10 @@ import { Checkout } from './components/checkout/checkout';
 import { Login } from './components/login/login';
 import { AdminDashboard } from './components/admin-dashboard/admin-dashboard';
 import { ClientSettings } from './components/client-settings/client-settings';
-import { adminGuard, authGuard } from './guards/auth.guard';
+import { adminGuard, authGuard, initialGateGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
-  { path: '', component: ProductList, title: 'SokSan Cloth Shop' },
+  { path: '', component: ProductList, canActivate: [initialGateGuard], title: 'SokSan Cloth Shop' },
   { path: 'cart', component: Cart, title: 'Shopping Bag — SokSan' },
   { path: 'checkout', component: Checkout, title: 'Checkout — SokSan' },
   { path: 'login', component: Login, title: 'Sign In — SokSan' },
