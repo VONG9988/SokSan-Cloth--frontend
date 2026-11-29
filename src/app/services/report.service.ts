@@ -6,7 +6,7 @@ import { ClosedReport, ReportPeriodType } from '../models/report.model';
 @Injectable({ providedIn: 'root' })
 export class ReportService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5000/api/reports';
+  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/reports';
 
   getClosedReports(periodType?: ReportPeriodType): Observable<ClosedReport[]> {
     const query = periodType ? `?periodType=${periodType}` : '';
@@ -16,7 +16,7 @@ export class ReportService {
   closeReport(
     periodType: ReportPeriodType,
     periodKey: string,
-    note?: string
+    note?: string,
   ): Observable<ClosedReport> {
     return this.http.post<ClosedReport>(`${this.apiUrl}/close`, {
       periodType,

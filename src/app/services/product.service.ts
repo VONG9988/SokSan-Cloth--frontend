@@ -6,7 +6,7 @@ import { Product, ProductPayload } from '../models/product.model';
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5000/api/products';
+  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/products';
 
   getProducts(category?: string, search?: string): Observable<Product[]> {
     let params = new HttpParams();

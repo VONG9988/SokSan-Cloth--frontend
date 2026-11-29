@@ -6,7 +6,7 @@ import { ActivityLogEntry, AdminUserRecord } from '../models/user.model';
 @Injectable({ providedIn: 'root' })
 export class UserSecurityService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5000/api/users';
+  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/users';
 
   getUsers(): Observable<AdminUserRecord[]> {
     return this.http.get<AdminUserRecord[]>(this.apiUrl);

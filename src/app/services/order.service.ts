@@ -6,7 +6,7 @@ import { CreateOrderPayload, Order, OrderStatus } from '../models/order.model';
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5000/api/orders';
+  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/orders';
 
   createOrder(payload: CreateOrderPayload): Observable<Order> {
     return this.http.post<Order>(this.apiUrl, payload);

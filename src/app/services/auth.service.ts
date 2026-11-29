@@ -22,7 +22,7 @@ const THEME_KEY = 'soksan_theme';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly apiUrl = 'http://localhost:5000/api/auth';
+  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/auth';
 
   private readonly tokenSignal = signal<string | null>(this.readStorage(TOKEN_KEY));
   private readonly userSignal = signal<User | null>(this.readUserStorage());
