@@ -25,7 +25,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/auth';
 
-  private readonly tokenSignal = signal<string | null>(this.readStorage(TOKEN_KEY));
+  private readonly tokenSignal = signal<string | null>(this.readSessionStorage(TOKEN_KEY));
   private readonly userSignal = signal<User | null>(this.readUserStorage());
   private readonly themeSignal = signal<ClientTheme>(this.readInitialTheme());
   private readonly guestBrowsingSignal = signal<boolean>(this.readGuestStorage());
@@ -37,6 +37,7 @@ export class AuthService {
   readonly isAdmin = computed(() => this.isLoggedIn() && this.userSignal()?.role === 'admin');
 
   constructor() {
+    this.clearLegacyLocalAuth();
     this.applyTheme(this.themeSignal());
   }
 
@@ -45,7 +46,7 @@ export class AuthService {
     if (userTheme === 'sand' || userTheme === 'light' || userTheme === 'dark') {
       return userTheme;
     }
-    const stored = this.readStorage(THEME_KEY);
+    const stored = this.readLocalStorage(THEME_KEY);
     if (stored === 'sand' || stored === 'light' || stored === 'dark') {
       return stored;
     }
@@ -64,7 +65,7 @@ export class AuthService {
     }
   }
 
-  private readStorage(key: string): string | null {
+  private readLocalStorage(key: string): string | null {
     try {
       return localStorage.getItem(key);
     } catch {
@@ -72,12 +73,29 @@ export class AuthService {
     }
   }
 
+  private readSessionStorage(key: string): string | null {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
   private readUserStorage(): User | null {
     try {
-      const raw = localStorage.getItem(USER_KEY);
+      const raw = sessionStorage.getItem(USER_KEY);
       return raw ? (JSON.parse(raw) as User) : null;
     } catch {
       return null;
+    }
+  }
+
+  private clearLegacyLocalAuth(): void {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+    } catch {
+      // Ignore storage errors
     }
   }
 
@@ -109,8 +127,13 @@ export class AuthService {
 
   private persistSession(res: AuthResponse): void {
     this.clearGuestMode();
-    localStorage.setItem(TOKEN_KEY, res.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+    this.clearLegacyLocalAuth();
+    try {
+      sessionStorage.setItem(TOKEN_KEY, res.token);
+      sessionStorage.setItem(USER_KEY, JSON.stringify(res.user));
+    } catch {
+      // Ignore storage errors
+    }
     this.tokenSignal.set(res.token);
     this.userSignal.set(res.user);
     if (res.user.theme) {
@@ -119,7 +142,11 @@ export class AuthService {
   }
 
   private updateStoredUser(user: User): void {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    try {
+      sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+    } catch {
+      // Ignore storage errors
+    }
     this.userSignal.set(user);
     if (user.theme) {
       this.applyTheme(user.theme);
@@ -163,8 +190,14 @@ export class AuthService {
   }
 
   logout(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    this.clearGuestMode();
+    this.clearLegacyLocalAuth();
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(USER_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     this.tokenSignal.set(null);
     this.userSignal.set(null);
     this.router.navigate(['/login']);
