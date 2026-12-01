@@ -13,6 +13,7 @@ import {
   UpdateProfilePayload,
   User,
 } from '../models/user.model';
+import { API_BASE_URL } from './api-config';
 
 const TOKEN_KEY = 'soksan_token';
 const USER_KEY = 'soksan_user';
@@ -23,7 +24,7 @@ const GUEST_KEY = 'soksan_guest_browsing';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
-  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/auth';
+  private readonly apiUrl = `${API_BASE_URL}/api/auth`;
 
   private readonly tokenSignal = signal<string | null>(this.readSessionStorage(TOKEN_KEY));
   private readonly userSignal = signal<User | null>(this.readUserStorage());

@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, interval, of, throwError } from 'rxjs';
 import { catchError, switchMap, tap } from 'rxjs/operators';
+import { API_BASE_URL } from './api-config';
 
 export interface SystemStatus {
   maintenanceMode: boolean;
@@ -12,7 +13,7 @@ export interface SystemStatus {
 @Injectable({ providedIn: 'root' })
 export class SystemService implements OnDestroy {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/system';
+  private readonly apiUrl = `${API_BASE_URL}/api/system`;
 
   private readonly maintenanceModeSignal = signal<boolean>(false);
   private readonly announcementSignal = signal<string>('');

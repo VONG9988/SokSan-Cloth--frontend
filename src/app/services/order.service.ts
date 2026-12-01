@@ -2,11 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { CreateOrderPayload, Order, OrderStatus } from '../models/order.model';
+import { API_BASE_URL } from './api-config';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/orders';
+  private readonly apiUrl = `${API_BASE_URL}/api/orders`;
 
   createOrder(payload: CreateOrderPayload): Observable<Order> {
     return this.http.post<Order>(this.apiUrl, payload);

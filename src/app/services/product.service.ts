@@ -2,6 +2,7 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Product, ProductPayload } from '../models/product.model';
+import { API_BASE_URL } from './api-config';
 
 export interface ProductChangeEvent {
   type: 'created' | 'updated' | 'deleted';
@@ -13,7 +14,7 @@ export interface ProductChangeEvent {
 export class ProductService {
   private readonly http = inject(HttpClient);
   private readonly ngZone = inject(NgZone);
-  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/products';
+  private readonly apiUrl = `${API_BASE_URL}/api/products`;
 
   getProducts(category?: string, search?: string): Observable<Product[]> {
     let params = new HttpParams();

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ProductVariant } from '../models/product.model';
+import { API_BASE_URL } from './api-config';
 
 export interface AiRecommendedProduct {
   _id: string;
@@ -37,7 +38,7 @@ export interface AiChatSelection {
 @Injectable({ providedIn: 'root' })
 export class AiChatService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'https://soksan-cloth.onrender.com/api/ai/chat';
+  private readonly apiUrl = `${API_BASE_URL}/api/ai/chat`;
 
   sendMessage(
     message: string,
