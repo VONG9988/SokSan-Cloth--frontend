@@ -34,7 +34,7 @@ export class ClientSettings implements OnInit, OnDestroy {
   private pollSub: Subscription | null = null;
 
   readonly themes: { id: ClientTheme; name: string; description: string; swatch: string }[] = [
-    { id: 'sand', name: 'Warm Sand', description: 'Classic SokSan Phnom Penh palette', swatch: '#f3efe6' },
+    { id: 'sand', name: 'Warm Sand', description: 'Classic SokSan Siem Reap palette', swatch: '#f3efe6' },
     { id: 'light', name: 'Clean Light', description: 'Crisp pure white storefront', swatch: '#ffffff' },
     { id: 'dark', name: 'Midnight Dark', description: 'Low-glare dark mode', swatch: '#18181b' },
   ];

@@ -74,7 +74,7 @@ export class ProductList implements OnInit, OnDestroy {
       eyebrow: 'NEW ARRIVALS · SEASON 2026',
       title: 'Modern Cambodian tailoring for warm-weather living.',
       description:
-        'Breathable linen camp shirts, heavyweight organic tees, and relaxed pleated chinos crafted for Phnom Penh streets and beyond.',
+        'Breathable linen camp shirts, heavyweight organic tees, and relaxed pleated chinos crafted for Siem Reap streets and beyond.',
       primaryCta: { label: 'Shop Collection', category: 'All' },
       secondaryCta: { label: 'Explore Linen', category: 'Shirts' },
       imageUrl:
@@ -83,26 +83,26 @@ export class ProductList implements OnInit, OnDestroy {
       badge: 'New Drop',
       theme: 'warm',
       highlights: [
-        { title: 'Same-Day PP', subtitle: 'Express courier across Phnom Penh' },
+        { title: 'Same-Day SR', subtitle: 'Express courier across Siem Reap' },
         { title: 'KHQR & COD', subtitle: 'ABA, ACLEDA, or Cash on Delivery' },
         { title: '7-Day Exchange', subtitle: 'Easy size & color swaps' },
       ],
     },
     {
-      id: 'bkk1-trunk-show',
-      eyebrow: 'SHOP EVENT · PHNOM PENH POP-UP',
+      id: 'siem-reap-trunk-show',
+      eyebrow: 'SHOP EVENT · SIEM REAP POP-UP',
       title: 'Weekend Trunk Show & 20% Off Linen Sets.',
       description:
-        'Visit our BKK1 studio this Friday through Sunday for complimentary custom hemming, iced coffee, and exclusive in-store garment bundles.',
+        'Visit our Angkor Shopping Arcade studio this Friday through Sunday for complimentary custom hemming, iced coffee, and exclusive in-store garment bundles.',
       primaryCta: { label: 'Shop Event Picks', category: 'Shirts' },
       secondaryCta: { label: 'View All Pieces', category: 'All' },
       imageUrl:
         'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80',
-      imageAlt: 'SokSan Heavyweight Boxy Tee featured at the BKK1 Trunk Show',
+      imageAlt: 'SokSan Heavyweight Boxy Tee featured at the Angkor Shopping Arcade Trunk Show',
       badge: 'Shop Event',
       theme: 'terracotta',
       highlights: [
-        { title: 'BKK1 Studio · Fri–Sun', subtitle: '10:00 AM – 8:00 PM · St. 302' },
+        { title: 'Angkor Arcade Studio · Fri–Sun', subtitle: '10:00 AM – 8:00 PM · Siem Reap' },
         { title: '20% Off Bundles', subtitle: 'Mix any 2+ linen or tee pieces' },
         { title: 'Free Hemming', subtitle: 'On-the-spot tailoring for chinos' },
       ],
@@ -123,7 +123,7 @@ export class ProductList implements OnInit, OnDestroy {
       highlights: [
         { title: 'Utility Overshirt', subtitle: 'Structured canvas · $62.00' },
         { title: 'Pleated Chinos', subtitle: 'Relaxed cotton-twill · $49.00' },
-        { title: 'Limited Batch', subtitle: 'Small-run Phnom Penh studio cut' },
+        { title: 'Limited Batch', subtitle: 'Small-run Siem Reap studio cut' },
       ],
     },
     {
@@ -131,7 +131,7 @@ export class ProductList implements OnInit, OnDestroy {
       eyebrow: 'SPECIAL OFFER · MEMBER PERKS',
       title: 'Free Express Delivery on Orders Over $50.',
       description:
-        'Refresh your wardrobe with 280gsm organic tees and breathable shirts—delivered same-day in Phnom Penh with zero shipping fee.',
+        'Refresh your wardrobe with 280gsm organic tees and breathable shirts—delivered same-day in Siem Reap with zero shipping fee.',
       primaryCta: { label: 'Shop Tops', category: 'Tops' },
       secondaryCta: { label: 'Browse All', category: 'All' },
       imageUrl:
@@ -140,7 +140,7 @@ export class ProductList implements OnInit, OnDestroy {
       badge: 'Limited Offer',
       theme: 'charcoal',
       highlights: [
-        { title: 'Free PP Courier', subtitle: 'Automatically applied over $50' },
+        { title: 'Free SR Courier', subtitle: 'Automatically applied over $50' },
         { title: 'Instant KHQR', subtitle: 'Scan & pay with ABA or ACLEDA' },
         { title: 'Easy Returns', subtitle: '7-day hassle-free exchanges' },
       ],
