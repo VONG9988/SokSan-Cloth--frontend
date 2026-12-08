@@ -1,4 +1,4 @@
-const PRODUCTION_API_BASE_URL = 'https://soksan-cloth.onrender.com';
+const PRODUCTION_API_BASE_URL = 'https://soksan-cloth-backend.onrender.com';
 const LOCAL_API_BASE_URL = 'http://localhost:5000';
 
 export function resolveApiBaseUrl(): string {
